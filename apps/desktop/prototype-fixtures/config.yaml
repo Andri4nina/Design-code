@@ -1,0 +1,7 @@
+# Fichier de test pour redhat.vscode-yaml
+name: design-code
+version: 0.2.0
+features:
+  - preview
+  - visual-editor
+   - erreur-indentation

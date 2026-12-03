@@ -1,0 +1,43 @@
+{
+  "name": "design-code-desktop",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "ext-host:fetch": "node scripts/fetch-ext-host.mjs"
+  },
+  "dependencies": {
+    "@codingame/monaco-vscode-api": "38.0.0",
+    "@codingame/monaco-vscode-configuration-service-override": "38.0.0",
+    "@codingame/monaco-vscode-json-default-extension": "38.0.0",
+    "@codingame/monaco-vscode-keybindings-service-override": "38.0.0",
+    "@codingame/monaco-vscode-languages-service-override": "38.0.0",
+    "@codingame/monaco-vscode-model-service-override": "38.0.0",
+    "@codingame/monaco-vscode-python-default-extension": "38.0.0",
+    "@codingame/monaco-vscode-remote-agent-service-override": "38.0.0",
+    "@codingame/monaco-vscode-rust-default-extension": "38.0.0",
+    "@codingame/monaco-vscode-textmate-service-override": "38.0.0",
+    "@codingame/monaco-vscode-theme-defaults-default-extension": "38.0.0",
+    "@codingame/monaco-vscode-theme-service-override": "38.0.0",
+    "@codingame/monaco-vscode-typescript-basics-default-extension": "38.0.0",
+    "@tauri-apps/api": "^2",
+    "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@38.0.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "vscode": "npm:@codingame/monaco-vscode-extension-api@38.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^6.0.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16"
+  }
+}
