@@ -143,7 +143,8 @@ Tailwind v4 uniquement ([ADR 0008](adr/0008-tailwind-uniquement.md)). Les jetons
 | Workspace | `workspace_open` | `{path}` → `Workspace` | confiance demandée si nouveau |
 | | `workspace_recent` | — → `Workspace[]` | — |
 | | `workspace_set_trust` | `{id, trusted}` → `()` | confirmation utilisateur |
-| Détection | `project_detect` | `{workspaceId}` → `ProjectInfo` (adaptateurs, commandes, capacités) | — |
+| Détection | `project_detect` ✅ | — → `ProjectInfo` (framework, gestionnaire de paquets, commande `dev`) | — |
+| Aperçu | `preview_start` / `preview_stop` / `preview_attach` ✅ | `Channel<PreviewEvent>` → `PreviewStatus` | dossier approuvé (exécute les scripts) |
 | Fichiers | `fs_apply_edit` | `{workspaceId, edits: FileEdit[], origin}` → `ApplyResult` | `fs.write` selon `origin` |
 | Processus | `process_run` | `{workspaceId, command, args, cwd, env, channel}` → `RunId` | `process.run` |
 | | `process_kill` | `{runId}` → `()` | — |
@@ -287,7 +288,7 @@ pub struct ProjectInfo {
 }
 ```
 
-Preview web (MVP) : `process_run` sur la commande `dev`, port libre passé quand le framework le permet, sinon lu dans la sortie ; affichage dans un panneau (iframe sur `http://127.0.0.1:<port>`), avec bouton « ouvrir dans le navigateur » (utile sous Linux, risque WebKitGTK).
+**Implémenté en M6** (version simplifiée : Vite, Next.js, sinon script `dev` tel quel ; voir §11 sexies). Cible initiale — Preview web (MVP) : `process_run` sur la commande `dev`, port libre passé quand le framework le permet, sinon lu dans la sortie ; affichage dans un panneau (iframe sur `http://127.0.0.1:<port>`), avec bouton « ouvrir dans le navigateur » (utile sous Linux, risque WebKitGTK).
 
 ---
 
@@ -316,7 +317,7 @@ Ordre conçu pour que chaque étape soit utilisable seule et taguée `v0.x.0-dev
 | M3 ✅ | **Terminal + recherche** | `terminal` et `search` via le REH, panneau bas, palette de commandes | 0.5.0 |
 | M4 ✅ | **Extensions** | galerie Open VSX, installation/désinstallation, `.vsix`, page de compatibilité | 0.6.0 |
 | M5 ✅ | **Tâches** | tableau Kanban, liens fichiers/branches, Start Task (branche `feat/…`) | 0.7.0 |
-| M6 | **Preview web** | détection Vite/Next, lancement, panneau, logs | 0.8.0 |
+| M6 ✅ | **Preview web** | détection Vite/Next, lancement, panneau, logs | 0.8.0 |
 | M7 | **Distribution Windows** | REH en ressource, installeur NSIS non signé, mise à jour signée (clé updater) | 0.9.0 |
 
 Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), agent IA (OpenCode), SonarQube, tests du projet utilisateur, CI/CD, Stitch, Linux/macOS signés.
@@ -367,6 +368,17 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - **Liens** : fichier, dossier (existence vérifiée via le service de fichiers) et branche. Un lien fichier ouvre l'onglet correspondant. Les autres types prévus par le schéma (symbole, commit, test…) sont ignorés à la lecture tant qu'ils ne sont pas gérés.
 - **Démarrer** : `git switch -c feat/<titre-normalisé>` (ou `git switch` si la branche existe) avec le `git` de l'utilisateur, sans fenêtre console ; la tâche passe « En cours ». Refusé en mode restreint (`workspace.untrusted`). Attention : si le dossier ouvert est un sous-dossier d'un dépôt, c'est la branche de ce dépôt qui change (comportement de Git).
 - Vérifié dans la fenêtre sur un dépôt jetable : création au clavier, refus en mode restreint, branche créée et active, liens, glisser-déposer vers « En revue », persistance après rechargement. 18 nouveaux tests Rust (tâches et Git sur dépôts temporaires).
+
+## 11 sexies. Constats de M6 (3 décembre 2026)
+
+![Aperçu web d'un projet Vite](images/m6-apercu.png)
+
+- **Détection** (`dc_core::detect`, lecture seule) : `package.json` racine ; Next.js si dépendance `next`, Vite si dépendance `vite` (ou script `dev` qui commence par l'outil), sinon « script dev ». Gestionnaire : champ `packageManager`, puis `bun.lock(b)`, `pnpm-lock.yaml`, `yarn.lock`, sinon npm. Sous Windows, npm/pnpm/yarn sont lancés via leur `.cmd`.
+- **Port** : port libre choisi par Design Code et imposé (Vite : `--port --strictPort --host 127.0.0.1` ; Next.js : `-p -H 127.0.0.1`) ; pour les autres outils, proposé via `PORT` et l'URL locale est lue dans la sortie. Hôte IPv4 explicite : avec Node récent, `localhost` peut ne répondre qu'en IPv6.
+- **Processus** : un aperçu à la fois, rattaché à un Job Object (Windows) ; « Arrêter », changer ou fermer le dossier, fermer l'application tuent tout l'arbre (bun → vite → node). Vérifié, y compris après arrêt brutal de l'application. Sous Linux/macOS : groupe de processus (non testé).
+- **Historique** : chaque lancement est enregistré dans la table `run` (commande affichée, début, fin, code). Après un arrêt brutal de l'application, la fin reste vide.
+- **Sécurité** : refusé en mode restreint (`workspace.untrusted`) ; jamais d'installation automatique des dépendances (`preview.needs_install` invite à lancer l'installation dans le terminal).
+- Vérifié dans la fenêtre : projet Vite lancé avec npm puis bun, page et JavaScript affichés dans le cadre, reprise après rechargement de la fenêtre, refus en mode restreint et sans `node_modules`. **Non vérifié en réel** : un projet Next.js (commande couverte par les tests unitaires seulement).
 
 ## 12. Questions encore ouvertes
 

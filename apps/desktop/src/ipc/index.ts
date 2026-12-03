@@ -1,10 +1,14 @@
 // Client typé des commandes Rust (src-tauri/src/commands).
 // Les types viennent de `./generated`, produits par `cargo test -p dc-core` : ne pas les écrire à la main.
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 
 import type { ExtHostInfo } from "./generated/ExtHostInfo";
 import type { IpcError } from "./generated/IpcError";
 import type { NewTask } from "./generated/NewTask";
+import type { PreviewEvent } from "./generated/PreviewEvent";
+import type { PreviewLog } from "./generated/PreviewLog";
+import type { PreviewStatus } from "./generated/PreviewStatus";
+import type { ProjectInfo } from "./generated/ProjectInfo";
 import type { StartedTask } from "./generated/StartedTask";
 import type { Task } from "./generated/Task";
 import type { TaskEvent } from "./generated/TaskEvent";
@@ -18,6 +22,10 @@ export type {
   ExtHostInfo,
   IpcError,
   NewTask,
+  PreviewEvent,
+  PreviewLog,
+  PreviewStatus,
+  ProjectInfo,
   StartedTask,
   Task,
   TaskEvent,
@@ -58,6 +66,21 @@ export const ipc = {
   taskEvents: (taskId: string) => invoke<TaskEvent[]>("task_events", { taskId }),
   /** Crée ou rejoint la branche `feat/…` de la tâche (dossier approuvé uniquement). */
   taskStart: (id: string) => invoke<StartedTask>("task_start", { id }),
+
+  projectDetect: () => invoke<ProjectInfo>("project_detect"),
+  /** Lance le serveur de développement ; `onEvent` reçoit la sortie, « prêt » et la fin. */
+  previewStart: (onEvent: (e: PreviewEvent) => void) => {
+    const channel = new Channel<PreviewEvent>();
+    channel.onmessage = onEvent;
+    return invoke<PreviewStatus>("preview_start", { channel });
+  },
+  previewStop: () => invoke<void>("preview_stop"),
+  /** Reprend un aperçu déjà lancé (après rechargement), `null` s'il n'y en a pas. */
+  previewAttach: (onEvent: (e: PreviewEvent) => void) => {
+    const channel = new Channel<PreviewEvent>();
+    channel.onmessage = onEvent;
+    return invoke<PreviewStatus | null>("preview_attach", { channel });
+  },
 };
 
 /** Message lisible d'une erreur quelconque (commande Rust, exception JS…). */

@@ -9,6 +9,7 @@ import { TabsController, type OpenOptions } from "../editor/tabs";
 import { EditorArea } from "../features/editor/EditorArea";
 import { Explorer } from "../features/explorer/Explorer";
 import { ExtensionsPanel } from "../features/extensions/ExtensionsPanel";
+import { PreviewPanel } from "../features/preview/PreviewPanel";
 import { SearchPanel } from "../features/search/SearchPanel";
 import { TaskBoard } from "../features/tasks/TaskBoard";
 import { TerminalPanel } from "../features/terminal/TerminalPanel";
@@ -16,8 +17,8 @@ import { errorMessage, type ExtHostInfo, type Workspace } from "../ipc";
 import { Button, Logo, Tag } from "./ui";
 
 type SideView = "explorer" | "search";
-/** Zone centrale : éditeur ou tableau des tâches (l'éditeur reste monté). */
-type CenterView = "editor" | "tasks";
+/** Zone centrale : éditeur, tâches ou aperçu (l'éditeur et l'aperçu restent montés). */
+type CenterView = "editor" | "tasks" | "preview";
 
 /** Raccourcis globaux, interceptés avant l'éditeur et le terminal. */
 type Shortcut = { match: (e: KeyboardEvent) => boolean; run: () => void };
@@ -73,6 +74,11 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       id: "dc.tasks",
       label: "Afficher / masquer les tâches",
       run: () => setCenter((c) => (c === "tasks" ? "editor" : "tasks")),
+    },
+    {
+      id: "dc.preview",
+      label: "Afficher / masquer l'aperçu web",
+      run: () => setCenter((c) => (c === "preview" ? "editor" : "preview")),
     },
     { id: "dc.terminal", label: "Afficher / masquer le terminal (Ctrl+`)", run: () => setTerminalOpen((o) => !o) },
     { id: "dc.save", label: "Enregistrer le fichier (Ctrl+S)", run: () => tabs.save() },
@@ -161,6 +167,13 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
               >
                 Tâches
               </Button>
+              <Button
+                onClick={() => setCenter((c) => (c === "preview" ? "editor" : "preview"))}
+                variant={center === "preview" ? "primary" : "ghost"}
+                title="Aperçu web du projet (script dev)"
+              >
+                Aperçu
+              </Button>
               <Button onClick={() => setTerminalOpen((o) => !o)} title="Afficher / masquer le terminal (Ctrl+`)">
                 Terminal
               </Button>
@@ -222,6 +235,10 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
             <div className={center === "editor" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
               <EditorArea tabs={tabs} onError={onError} />
             </div>
+            {/* Toujours monté : le serveur et ses journaux restent quand on revient à l'éditeur. */}
+            <div className={center === "preview" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <PreviewPanel trusted={workspace.trusted} visible={center === "preview"} onError={onError} />
+            </div>
             {center === "tasks" && (
               <TaskBoard
                 root={session.root}
@@ -236,7 +253,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
             </div>
           </div>
           {/* Masqué (pas démonté) pendant l'affichage des tâches, qui ont besoin de la largeur. */}
-          <div className={center === "tasks" ? "hidden" : "flex"}>
+          <div className={center === "editor" ? "flex" : "hidden"}>
             <ExtensionsPanel authority={session.authority} trusted={workspace.trusted} />
           </div>
         </div>

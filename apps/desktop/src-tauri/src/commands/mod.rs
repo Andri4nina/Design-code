@@ -1,6 +1,7 @@
 //! Commandes exposées au WebView. Aucune logique métier ici : elle vit dans `dc-core`.
 //! Toutes les erreurs sont des `IpcError` (`{ code, message }`).
 
+pub mod preview;
 pub mod tasks;
 
 use std::path::Path;
@@ -10,6 +11,7 @@ use dc_core::{IpcError, Workspace, Workspaces};
 use tauri::State;
 
 use crate::sidecars::ext_host::ExtHostState;
+use crate::sidecars::preview::PreviewState;
 use crate::state::CurrentWorkspace;
 
 /// Connexion à l'Extension Host et dossier ouvert.
@@ -38,9 +40,11 @@ pub fn workspace_current(current: State<'_, CurrentWorkspace>) -> Option<Workspa
 pub fn workspace_open(
     workspaces: State<'_, Workspaces>,
     current: State<'_, CurrentWorkspace>,
+    preview: State<'_, PreviewState>,
     path: String,
 ) -> Result<Workspace, IpcError> {
     let w = workspaces.open_folder(Path::new(&path))?;
+    preview.stop();
     log::info!("workspace « {} » ouvert ({})", w.name, w.id);
     current.set(Some(w.clone()));
     Ok(w)
@@ -48,7 +52,8 @@ pub fn workspace_open(
 
 /// Ferme le dossier courant (retour à l'écran d'accueil).
 #[tauri::command]
-pub fn workspace_close(current: State<'_, CurrentWorkspace>) {
+pub fn workspace_close(current: State<'_, CurrentWorkspace>, preview: State<'_, PreviewState>) {
+    preview.stop();
     current.set(None);
 }
 
