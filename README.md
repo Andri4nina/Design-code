@@ -8,6 +8,8 @@
 apps/
   website/   Site officiel (Next.js + Tailwind CSS), hébergé sur Vercel
   desktop/   Application Design Code (Tauri 2 + Rust + React + Monaco) — prototype
+crates/
+  dc-core/   Moteur Rust indépendant de Tauri (SQLite, workspaces, erreurs)
 ```
 
 ## Documentation

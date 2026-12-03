@@ -1,13 +1,11 @@
-mod ext_host;
+mod commands;
+mod sidecars;
+mod state;
 
-use ext_host::{ExtHostInfo, ExtHostState};
+use dc_core::Workspaces;
+use sidecars::ext_host::{self, ExtHostState};
+use state::CurrentWorkspace;
 use tauri::{Manager, RunEvent};
-
-/// Informations de connexion à l'Extension Host (port, jeton, dossier ouvert).
-#[tauri::command]
-async fn ext_host_info(state: tauri::State<'_, ExtHostState>) -> Result<ExtHostInfo, String> {
-    state.info()
-}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -18,13 +16,33 @@ pub fn run() {
                 .build(),
         )
         .manage(ExtHostState::default())
+        .manage(CurrentWorkspace::default())
         .setup(|app| {
-            let data_dir = app.path().app_data_dir()?.join("ext-host-data");
+            let data_dir = app.path().app_data_dir()?;
+
+            // Base globale (workspaces, réglages) : sans elle l'application ne démarre pas.
+            let workspaces = Workspaces::open(&data_dir)?;
+            let folder = ext_host::workspace_dir();
+            match workspaces.open_folder(&folder) {
+                Ok(w) => {
+                    log::info!("workspace « {} » ({})", w.name, w.id);
+                    app.state::<CurrentWorkspace>().set(w);
+                }
+                Err(e) => log::warn!("workspace {} non enregistré : {e}", folder.display()),
+            }
+            app.manage(workspaces);
+
             // Démarré avant l'affichage : le WebView reçoit l'état final via `ext_host_info`.
-            app.state::<ExtHostState>().start(data_dir);
+            app.state::<ExtHostState>()
+                .start(data_dir.join("ext-host-data"));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![ext_host_info])
+        .invoke_handler(tauri::generate_handler![
+            commands::ext_host_info,
+            commands::workspace_current,
+            commands::workspace_recent,
+            commands::workspace_set_trust,
+        ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Design Code");
 

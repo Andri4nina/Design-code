@@ -24,13 +24,9 @@ import getStorageServiceOverride from "@codingame/monaco-vscode-storage-service-
 import getTextMateServiceOverride from "@codingame/monaco-vscode-textmate-service-override";
 import getThemeServiceOverride from "@codingame/monaco-vscode-theme-service-override";
 import * as monaco from "monaco-editor";
-import { invoke } from "@tauri-apps/api/core";
+import { ipc, type ExtHostInfo } from "../ipc";
 
-export type ExtHostInfo = {
-  port: number;
-  token: string;
-  workspace: string;
-};
+export type { ExtHostInfo };
 
 export type SetupResult = {
   mode: "local" | "remote";
@@ -70,7 +66,7 @@ async function resolveExtHost(): Promise<ExtHostInfo | undefined> {
     if (port && token && workspace) return { port, token, workspace };
   }
   try {
-    return await invoke<ExtHostInfo>("ext_host_info");
+    return await ipc.extHostInfo();
   } catch {
     return undefined; // hors Tauri (navigateur) ou sidecar absent
   }

@@ -10,15 +10,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
-
-#[derive(Clone, Serialize)]
-pub struct ExtHostInfo {
-    pub port: u16,
-    pub token: String,
-    /// Chemin du dossier de travail au format URI (`/E:/dossier` sous Windows).
-    pub workspace: String,
-}
+use dc_core::IpcError;
+pub use dc_core::ext_host::ExtHostInfo;
 
 #[derive(Default)]
 pub struct ExtHostState {
@@ -31,7 +24,7 @@ pub struct ExtHostState {
 }
 
 impl ExtHostState {
-    pub fn info(&self) -> Result<ExtHostInfo, String> {
+    pub fn info(&self) -> Result<ExtHostInfo, IpcError> {
         if let Some(info) = self.info.lock().unwrap().clone() {
             return Ok(info);
         }
@@ -40,7 +33,8 @@ impl ExtHostState {
             .lock()
             .unwrap()
             .clone()
-            .unwrap_or_else(|| "extension host non démarré".into()))
+            .map(|e| IpcError::new("ext_host.unavailable", e))
+            .unwrap_or_else(|| IpcError::new("ext_host.not_started", "extension host non démarré")))
     }
 
     pub fn start(&self, data_dir: PathBuf) {
@@ -77,7 +71,7 @@ fn server_dir() -> PathBuf {
 }
 
 /// Dossier ouvert : variable `DESIGN_CODE_WORKSPACE`, sinon les fichiers d'essai du prototype.
-fn workspace_dir() -> PathBuf {
+pub fn workspace_dir() -> PathBuf {
     std::env::var_os("DESIGN_CODE_WORKSPACE")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../prototype-fixtures"))
@@ -88,7 +82,11 @@ fn to_uri_path(path: &Path) -> String {
         .unwrap_or_else(|_| path.to_path_buf())
         .to_string_lossy()
         .replace('\\', "/");
-    if s.starts_with('/') { s } else { format!("/{s}") }
+    if s.starts_with('/') {
+        s
+    } else {
+        format!("/{s}")
+    }
 }
 
 /// Origine du WebView : seule origine autorisée (CORS) à lire les ressources des extensions
@@ -122,7 +120,7 @@ fn bind_to_job(child: &Child) -> Result<win32job::Job, String> {
     use std::os::windows::io::AsRawHandle;
     let mut limits = win32job::ExtendedLimitInfo::new();
     limits.limit_kill_on_job_close();
-    let job = win32job::Job::create_with_limit_info(&mut limits).map_err(|e| e.to_string())?;
+    let job = win32job::Job::create_with_limit_info(&limits).map_err(|e| e.to_string())?;
     job.assign_process(child.as_raw_handle() as isize)
         .map_err(|e| e.to_string())?;
     Ok(job)
@@ -131,7 +129,10 @@ fn bind_to_job(child: &Child) -> Result<win32job::Job, String> {
 fn forward_lines(stream: impl std::io::Read + Send + 'static, is_err: bool) {
     use std::io::BufRead;
     std::thread::spawn(move || {
-        for line in std::io::BufReader::new(stream).lines().map_while(Result::ok) {
+        for line in std::io::BufReader::new(stream)
+            .lines()
+            .map_while(Result::ok)
+        {
             let line = line.trim();
             if line.is_empty() {
                 continue;
@@ -190,8 +191,13 @@ fn spawn(data_dir: PathBuf) -> Result<(Child, ExtHostInfo, JobGuard), String> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    let mut child = cmd.spawn().map_err(|e| format!("lancement impossible : {e}"))?;
-    log::info!("extension host lancé (pid {}) sur le port {port}", child.id());
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("lancement impossible : {e}"))?;
+    log::info!(
+        "extension host lancé (pid {}) sur le port {port}",
+        child.id()
+    );
 
     // Rattaché tout de suite : un arrêt brutal pendant le démarrage ne laisse pas d'orphelin.
     #[cfg(windows)]

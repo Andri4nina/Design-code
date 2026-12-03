@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as monaco from "monaco-editor";
 import { getService, IExtensionService } from "@codingame/monaco-vscode-api/services";
 import { setupServices, type SetupResult } from "./editor/setup";
+import { ipc, type Workspace } from "./ipc";
 
 type ExtRow = {
   id: string;
@@ -26,6 +27,15 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<SampleName>("main.py");
   const [extensions, setExtensions] = useState<ExtRow[]>([]);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+
+  // Workspace enregistré par le moteur Rust (base SQLite globale)
+  useEffect(() => {
+    ipc
+      .workspaceCurrent()
+      .then(setWorkspace)
+      .catch(() => setWorkspace(null)); // hors Tauri (navigateur)
+  }, []);
 
   // Initialisation unique des services VS Code + création de l'éditeur
   useEffect(() => {
@@ -103,6 +113,11 @@ export default function App() {
           <span className="size-2 bg-signal-400" aria-hidden />
           DESIGN CODE
           <span className="tracking-normal text-ink-500">· prototype extension host</span>
+          {workspace && (
+            <span className="tracking-normal text-ink-300" title={workspace.path}>
+              · {workspace.name}
+            </span>
+          )}
         </div>
         <ModeBadge setup={setup} error={error} />
       </header>

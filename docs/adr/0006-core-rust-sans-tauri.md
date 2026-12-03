@@ -1,6 +1,6 @@
 # 0006 — Logique métier dans `dc-core`, indépendante de Tauri
 
-**Statut** : Proposée — 3 décembre 2026
+**Statut** : Acceptée — 3 décembre 2026 (mise en place en M1)
 
 ## Contexte
 Le prototype met toute la logique dans `src-tauri`. Avec 15 modules prévus, la logique (workspace, processus, SQLite, permissions, détection) doit être testable sans lancer de fenêtre.

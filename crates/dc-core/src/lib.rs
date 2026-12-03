@@ -1,0 +1,13 @@
+//! Moteur métier de Design Code, indépendant de Tauri (cf. ADR 0006).
+//!
+//! Le pont `apps/desktop/src-tauri` ne fait qu'exposer ces fonctions au WebView.
+//! Les types marqués `#[ts(export)]` sont générés en TypeScript par `cargo test -p dc-core`
+//! dans `apps/desktop/src/ipc/generated/`.
+
+pub mod db;
+pub mod error;
+pub mod ext_host;
+pub mod workspace;
+
+pub use error::{CoreError, IpcError, Result};
+pub use workspace::{Workspace, Workspaces};
