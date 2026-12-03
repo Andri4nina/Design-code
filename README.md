@@ -11,6 +11,10 @@ apps/
 
 L'application desktop (Rust + Tauri 2 + React) sera ajoutée dans `apps/` après la phase d'étude technique.
 
+## Documentation
+
+- [Phase 1 — Étude technique](docs/phase-1-etude-technique.md)
+
 ## Site officiel
 
 ```powershell
