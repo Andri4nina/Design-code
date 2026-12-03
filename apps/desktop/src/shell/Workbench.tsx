@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type * as monaco from "monaco-editor";
 
 import { closeFolder, openFolderDialog, setTrust } from "../app/actions";
-import { quickOpen, showCommands } from "../editor/commands";
+import { quickOpen } from "../editor/commands";
+import { showPalette, type ShellCommand } from "../editor/palette";
 import { setupEditor, type EditorSession } from "../editor/setup";
 import { TabsController, type OpenOptions } from "../editor/tabs";
 import { EditorArea } from "../features/editor/EditorArea";
@@ -48,10 +49,39 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
   );
   const openFile = (uri: monaco.Uri, options?: OpenOptions) => run(() => tabs.open(uri, options));
 
+  const shellCommands = (): ShellCommand[] => [
+    { id: "dc.openFolder", label: "Ouvrir un dossier…", run: openFolderDialog },
+    { id: "dc.closeFolder", label: "Fermer le dossier", run: closeFolder },
+    { id: "dc.quickOpen", label: "Ouvrir un fichier… (Ctrl+P)", run: quickOpen },
+    {
+      id: "dc.search",
+      label: "Rechercher dans les fichiers (Ctrl+Maj+F)",
+      run: () => {
+        setSide("search");
+        setSearchFocus((n) => n + 1);
+      },
+    },
+    { id: "dc.explorer", label: "Afficher l'explorateur (Ctrl+Maj+E)", run: () => setSide("explorer") },
+    { id: "dc.terminal", label: "Afficher / masquer le terminal (Ctrl+`)", run: () => setTerminalOpen((o) => !o) },
+    { id: "dc.save", label: "Enregistrer le fichier (Ctrl+S)", run: () => tabs.save() },
+    {
+      id: "dc.closeTab",
+      label: "Fermer l'onglet (Ctrl+W)",
+      run: () => {
+        const key = tabs.getSnapshot().active;
+        return key ? tabs.close(key) : undefined;
+      },
+    },
+    workspace.trusted
+      ? { id: "dc.untrust", label: "Repasser le dossier en mode restreint", run: () => setTrust(workspace.id, false) }
+      : { id: "dc.trust", label: "Faire confiance à ce dossier", run: () => setTrust(workspace.id, true) },
+  ];
+  const palette = () => run(() => showPalette(shellCommands(), tabs.editorInstance));
+
   useEffect(() => {
     if (!session) return;
     const shortcuts: Shortcut[] = [
-      { match: (e) => (ctrl(e) && e.shiftKey && e.code === "KeyP") || e.key === "F1", run: () => run(showCommands) },
+      { match: (e) => (ctrl(e) && e.shiftKey && e.code === "KeyP") || e.key === "F1", run: palette },
       { match: (e) => ctrl(e) && !e.shiftKey && e.code === "KeyP", run: () => run(quickOpen) },
       {
         match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyF",
@@ -109,7 +139,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
           )}
           {session && (
             <>
-              <Button onClick={() => run(showCommands)} title="Palette de commandes (Ctrl+Maj+P)">
+              <Button onClick={palette} title="Palette de commandes (Ctrl+Maj+P)">
                 Commandes
               </Button>
               <Button onClick={() => setTerminalOpen((o) => !o)} title="Afficher / masquer le terminal (Ctrl+`)">

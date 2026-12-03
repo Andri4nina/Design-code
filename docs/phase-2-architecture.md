@@ -345,7 +345,7 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 
 - **Terminal** : le shell est lancé par le pty host du serveur REH (backend distant fourni par le service), dans le dossier ouvert ; l'affichage est le terminal de VS Code monté dans le panneau bas. Les shells s'arrêtent avec l'application (Job Object, vérifié).
 - **Recherche** : `ISearchService.textSearch` (ripgrep côté Extension Host), `.gitignore` respecté, `node_modules` et `.git` exclus, 2 000 résultats au plus.
-- **Palette** : c'est la palette de VS Code. Elle liste toutes les commandes enregistrées, y compris certaines qui supposent l'interface de VS Code (ex. « Customize Layout… ») et n'ont pas d'effet dans Design Code : **à filtrer** dans une étape ultérieure.
+- **Palette** (filtrée en 0.5.1) : seulement les commandes de Design Code, les actions de l'éditeur actif et les commandes déclarées par les extensions (conditions `when` de `menus.commandPalette` respectées). Les commandes internes de VS Code qui supposent son interface (ex. « Customize Layout… ») et celles du débogueur et de « Reference Search View » (pas d'interface de débogage ni de vues) ne sont plus proposées. Une commande d'extension peut encore supposer une vue : à surveiller.
 - Raccourcis globaux interceptés avant l'éditeur et le terminal : Ctrl+Maj+P / F1, Ctrl+P, Ctrl+Maj+F, Ctrl+Maj+E, Ctrl+`.
 
 ## 12. Questions encore ouvertes
