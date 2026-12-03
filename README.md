@@ -65,6 +65,16 @@ bun run tauri dev
 
 Au démarrage, Design Code rouvre le dernier dossier ouvert (ou affiche l'écran d'accueil). La variable `DESIGN_CODE_WORKSPACE` impose un dossier, par exemple `apps/desktop/prototype-fixtures`. Un dossier jamais approuvé s'ouvre en **mode restreint**.
 
+### Installeur Windows
+
+Installeur NSIS par utilisateur (pas de droits administrateur), **non signé** : Windows SmartScreen affiche un avertissement au premier lancement.
+
+```powershell
+bun run tauri:bundle
+```
+
+Le serveur VSCodium est embarqué (préparé par `ext-host:bundle`, sans les extensions de test). Fichier produit : `target/release/bundle/nsis/Design Code_<version>_x64-setup.exe`. Le workflow `release` construit le même installeur et le joint à une release GitHub **en brouillon** pour chaque tag `vX.Y.Z`.
+
 ## Contribuer
 
 Voir [CONTRIBUTING.md](CONTRIBUTING.md) (branches, conventions, Tailwind uniquement).

@@ -270,7 +270,7 @@ La confiance est demandée à la première ouverture, stockée dans `workspace.t
 
 - **Registre** : Open VSX (`https://open-vsx.org`) configurable ; jamais le Visual Studio Marketplace ([ADR 0003](adr/0003-open-vsx.md)).
 - Installation par l'interface (galerie) et depuis un `.vsix`, avec avertissement de licence ✅ (M4).
-- Extensions installées dans `<app_data>/ext-host/extensions` (aujourd'hui `src-tauri/ext-host/user-extensions` dans le prototype).
+- Extensions installées dans `<app_data>/extensions` pour l'application installée ✅ (M7) ; `src-tauri/ext-host/user-extensions` en développement.
 - Page de compatibilité par extension : `engines.vscode` comparé à la version d'API supportée (1.142), erreurs d'activation remontées par `IExtensionService` ✅ (M4 : `features/extensions/compat.ts`).
 - **Alignement des versions** : client monaco-vscode-api et serveur REH doivent viser le même commit VS Code. Le prototype tolère un écart (1.142 / 1.143) en réécrivant `product.json`. Cible : **compiler le REH VSCodium à la version exacte** du client en CI ([ADR 0002](adr/0002-extension-host-reh-vscodium.md)).
 
@@ -318,7 +318,7 @@ Ordre conçu pour que chaque étape soit utilisable seule et taguée `v0.x.0-dev
 | M4 ✅ | **Extensions** | galerie Open VSX, installation/désinstallation, `.vsix`, page de compatibilité | 0.6.0 |
 | M5 ✅ | **Tâches** | tableau Kanban, liens fichiers/branches, Start Task (branche `feat/…`) | 0.7.0 |
 | M6 ✅ | **Preview web** | détection Vite/Next, lancement, panneau, logs | 0.8.0 |
-| M7 | **Distribution Windows** | REH en ressource, installeur NSIS non signé, mise à jour signée (clé updater) | 0.9.0 |
+| M7 ✅ (partiel) | **Distribution Windows** | REH en ressource, installeur NSIS non signé ✅ ; mise à jour signée (clé updater) **reportée** (voir §11 septies) | 0.9.0 |
 
 Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), agent IA (OpenCode), SonarQube, tests du projet utilisateur, CI/CD, Stitch, Linux/macOS signés.
 
@@ -380,8 +380,16 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - **Sécurité** : refusé en mode restreint (`workspace.untrusted`) ; jamais d'installation automatique des dépendances (`preview.needs_install` invite à lancer l'installation dans le terminal).
 - Vérifié dans la fenêtre : projet Vite lancé avec npm puis bun, page et JavaScript affichés dans le cadre, reprise après rechargement de la fenêtre, refus en mode restreint et sans `node_modules`. **Non vérifié en réel** : un projet Next.js (commande couverte par les tests unitaires seulement).
 
+## 11 septies. Constats de M7 (4 décembre 2026)
+
+- **Installeur** : `bun run tauri:bundle` prépare `src-tauri/ext-host-bundle` (copie du serveur sans les extensions de test, `webEndpointUrlTemplate` = `http://tauri.localhost/` déjà inscrit) puis construit un installeur NSIS **par utilisateur** (pas de droits administrateur), en français, via `tauri.bundle.conf.json` (ressources et cible NSIS séparées : les builds de développement ne copient pas les ~260 Mo du serveur). Taille : ~52 Mo compressés. **Non signé** : avertissement SmartScreen.
+- **Résolution des dossiers** (`ExtHostDirs::resolve`) : serveur = `DESIGN_CODE_EXT_HOST_DIR`, sinon ressource `ext-host` en release, sinon `src-tauri/ext-host` ; extensions = `<données>/extensions` en release (hors du dossier d'installation, conservées entre mises à jour).
+- Vérifié avec l'exécutable release (`target/release/design-code.exe`, mêmes ressources que l'installeur) : serveur lancé depuis la ressource, dossier d'extensions dans les données, connexion du WebView de production (origine `http://tauri.localhost`) acceptée par le serveur, aucun processus restant après arrêt brutal. **Non vérifié** : l'installation elle-même (installeur non exécuté), le rendu visuel de la version release, le workflow GitHub `release`.
+- **Workflow `release`** : tag `vX.Y.Z` (sans suffixe) ou lancement manuel ; construit l'installeur et le joint à une release GitHub **en brouillon**. Aucun lien de téléchargement n'est publié sur le site tant qu'une release n'est pas publiée.
+- **Mise à jour automatique reportée** : elle demande une paire de clés de signature (la clé privée et son mot de passe ne doivent vivre que dans les secrets GitHub, jamais dans le dépôt) et un point de publication (`latest.json` d'une release publiée). Décision à prendre : hébergement des releases et garde de la clé.
+
 ## 12. Questions encore ouvertes
 
 1. **Plateforme du MVP** : Windows d'abord (hypothèse retenue dans ce document, M7) ou les trois ?
-2. **Signature** : builds non signés jusqu'à la 1.0 ?
+2. **Signature** : builds non signés jusqu'à la 1.0 ? Et pour la mise à jour automatique : qui garde la clé de signature updater, et les releases sont-elles publiées sur GitHub ?
 3. **IA par défaut** (Phase 4) : Ollama local ou fournisseur cloud avec clé utilisateur ?

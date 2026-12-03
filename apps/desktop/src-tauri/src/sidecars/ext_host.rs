@@ -43,8 +43,8 @@ impl ExtHostState {
             .unwrap_or_else(|| IpcError::new("ext_host.not_started", "extension host non démarré")))
     }
 
-    pub fn start(&self, data_dir: PathBuf) {
-        match spawn(data_dir) {
+    pub fn start(&self, dirs: ExtHostDirs) {
+        match spawn(dirs) {
             Ok((child, info, _job)) => {
                 log::info!("extension host prêt sur 127.0.0.1:{}", info.port);
                 #[cfg(windows)]
@@ -69,11 +69,42 @@ impl ExtHostState {
     }
 }
 
-/// Dossier du serveur : variable `DESIGN_CODE_EXT_HOST_DIR`, sinon `src-tauri/ext-host` (développement).
-fn server_dir() -> PathBuf {
-    std::env::var_os("DESIGN_CODE_EXT_HOST_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("ext-host"))
+/// Dossiers utilisés par le serveur.
+pub struct ExtHostDirs {
+    /// Serveur VSCodium (node, `out/server-main.js`, `product.json`).
+    pub server: PathBuf,
+    /// Données du serveur (journaux, état).
+    pub data: PathBuf,
+    /// Extensions installées par l'utilisateur.
+    pub extensions: PathBuf,
+}
+
+impl ExtHostDirs {
+    /// - serveur : `DESIGN_CODE_EXT_HOST_DIR`, sinon `src-tauri/ext-host` en développement,
+    ///   sinon la ressource `ext-host` de l'application installée ;
+    /// - extensions : `src-tauri/ext-host/user-extensions` en développement (extensions de test
+    ///   installées par `ext-host:fetch`), sinon `<données>/extensions`, hors du dossier d'installation.
+    pub fn resolve(app_data: &Path, resource_dir: Option<PathBuf>) -> Self {
+        let dev = Path::new(env!("CARGO_MANIFEST_DIR")).join("ext-host");
+        let server = std::env::var_os("DESIGN_CODE_EXT_HOST_DIR")
+            .map(PathBuf::from)
+            .or_else(|| {
+                (!cfg!(debug_assertions))
+                    .then(|| resource_dir.map(|r| r.join("ext-host")))
+                    .flatten()
+            })
+            .unwrap_or_else(|| dev.clone());
+        let extensions = if cfg!(debug_assertions) {
+            server.join("user-extensions")
+        } else {
+            app_data.join("extensions")
+        };
+        Self {
+            server,
+            data: app_data.join("ext-host-data"),
+            extensions,
+        }
+    }
 }
 
 /// Dossier imposé au démarrage par la variable `DESIGN_CODE_WORKSPACE` (tests, développement).
@@ -100,9 +131,15 @@ fn allow_origin(server_dir: &Path, origin: &str) -> Result<(), String> {
     let mut product: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
     let template = format!("{origin}/");
     if product["webEndpointUrlTemplate"] != template.as_str() {
+        // Application installée : product.json est préparé par `ext-host:bundle`, rien à écrire.
         product["webEndpointUrlTemplate"] = serde_json::Value::String(template);
         let out = serde_json::to_string_pretty(&product).map_err(|e| e.to_string())?;
-        std::fs::write(&path, out).map_err(|e| e.to_string())?;
+        std::fs::write(&path, out).map_err(|e| {
+            format!(
+                "origine du WebView non autorisée dans {} : {e}",
+                path.display()
+            )
+        })?;
     }
     Ok(())
 }
@@ -148,8 +185,9 @@ type JobGuard = Option<win32job::Job>;
 #[cfg(not(windows))]
 type JobGuard = ();
 
-fn spawn(data_dir: PathBuf) -> Result<(Child, ExtHostConn, JobGuard), String> {
-    let dir = server_dir();
+fn spawn(dirs: ExtHostDirs) -> Result<(Child, ExtHostConn, JobGuard), String> {
+    let dir = dirs.server;
+    let data_dir = dirs.data;
     let node = dir.join(if cfg!(windows) { "node.exe" } else { "node" });
     let main = dir.join("out").join("server-main.js");
     if !node.exists() || !main.exists() {
@@ -172,7 +210,7 @@ fn spawn(data_dir: PathBuf) -> Result<(Child, ExtHostConn, JobGuard), String> {
         .arg("--server-data-dir")
         .arg(&data_dir)
         .arg("--extensions-dir")
-        .arg(dir.join("user-extensions"))
+        .arg(&dirs.extensions)
         .current_dir(&dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
