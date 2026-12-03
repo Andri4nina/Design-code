@@ -3,7 +3,7 @@ mod sidecars;
 mod state;
 
 use dc_core::Workspaces;
-use sidecars::ext_host::{self, ExtHostState};
+use sidecars::ext_host::{self, ExtHostDirs, ExtHostState};
 use sidecars::preview::PreviewState;
 use state::CurrentWorkspace;
 use tauri::{Manager, RunEvent};
@@ -43,8 +43,13 @@ pub fn run() {
             app.manage(workspaces);
 
             // Démarré avant l'affichage : le WebView reçoit l'état final via `ext_host_info`.
-            app.state::<ExtHostState>()
-                .start(data_dir.join("ext-host-data"));
+            let dirs = ExtHostDirs::resolve(&data_dir, app.path().resource_dir().ok());
+            log::info!(
+                "extension host : serveur {}, extensions {}",
+                dirs.server.display(),
+                dirs.extensions.display()
+            );
+            app.state::<ExtHostState>().start(dirs);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

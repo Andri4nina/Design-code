@@ -1,0 +1,52 @@
+# Installeur Windows (NSIS, non signé) joint à une release GitHub en brouillon.
+# Déclenché uniquement par un tag de version de production (vX.Y.Z, sans suffixe -rc/-dev)
+# ou manuellement. La release reste en brouillon : la publier est une décision manuelle.
+name: release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Installer
+        working-directory: apps/desktop
+        run: bun install --frozen-lockfile
+      - name: Serveur VSCodium (SHA-256 vérifié)
+        working-directory: apps/desktop
+        run: bun run ext-host:fetch
+      - name: Installeur NSIS
+        working-directory: apps/desktop
+        run: bun run tauri:bundle
+      - name: Release en brouillon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "Lancement manuel : installeur disponible comme artefact uniquement."
+            exit 0
+          fi
+          gh release create "$tag" --draft --title "Design Code $tag" --notes "Installeur Windows non signé (Windows SmartScreen affichera un avertissement)." \
+            target/release/bundle/nsis/*.exe
+      - name: Artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-code-windows
+          path: target/release/bundle/nsis/*.exe
