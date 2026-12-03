@@ -147,8 +147,9 @@ Tailwind v4 uniquement ([ADR 0008](adr/0008-tailwind-uniquement.md)). Les jetons
 | Fichiers | `fs_apply_edit` | `{workspaceId, edits: FileEdit[], origin}` → `ApplyResult` | `fs.write` selon `origin` |
 | Processus | `process_run` | `{workspaceId, command, args, cwd, env, channel}` → `RunId` | `process.run` |
 | | `process_kill` | `{runId}` → `()` | — |
-| Tâches | `task_list` / `task_create` / `task_update` / `task_delete` | … → `Task` | — |
-| | `task_link` / `task_unlink` | `{taskId, kind, target}` → `TaskLink` | — |
+| Tâches | `tasks_list` / `task_create` / `task_update` / `task_move` / `task_delete` ✅ | … → `Task` | — |
+| | `task_link_add` / `task_link_remove` / `task_events` ✅ | `{taskId, kind, target}` → `TaskLink` | — |
+| | `task_start` ✅ | `{id}` → `StartedTask` (branche `feat/…`) | dossier approuvé (lance `git`) |
 | Permissions | `perm_list` / `perm_set` | … → `Policy` | confirmation utilisateur |
 | Secrets | `secret_set` / `secret_delete` / `secret_exists` | `{key}` → … | **jamais** de `secret_get` côté WebView |
 
@@ -314,7 +315,7 @@ Ordre conçu pour que chaque étape soit utilisable seule et taguée `v0.x.0-dev
 | M2 ✅ | **Ouvrir un dossier** | sélecteur de dossier, récents, confiance, explorateur (`files`), onglets, `openEditor` | 0.4.0 |
 | M3 ✅ | **Terminal + recherche** | `terminal` et `search` via le REH, panneau bas, palette de commandes | 0.5.0 |
 | M4 ✅ | **Extensions** | galerie Open VSX, installation/désinstallation, `.vsix`, page de compatibilité | 0.6.0 |
-| M5 | **Tâches** | tableau Kanban, liens fichiers/branches, Start Task (branche `feat/…`) | 0.7.0 |
+| M5 ✅ | **Tâches** | tableau Kanban, liens fichiers/branches, Start Task (branche `feat/…`) | 0.7.0 |
 | M6 | **Preview web** | détection Vite/Next, lancement, panneau, logs | 0.8.0 |
 | M7 | **Distribution Windows** | REH en ressource, installeur NSIS non signé, mise à jour signée (clé updater) | 0.9.0 |
 
@@ -357,6 +358,15 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - **`.vsix`** : le serveur tourne sur la même machine, le fichier choisi est donc passé tel quel (`vscode-remote://127.0.0.1:<port>/C:/…/x.vsix`). Avertissement de provenance et de licence avant installation. Vérifié avec un `.vsix` local (`source = vsix`). Le sélecteur de fichier natif lui-même n'a pas été piloté.
 - **Compatibilité** (manifeste seul) : incompatible si `engines.vscode` n'accepte pas 1.142 ou si l'extension ne peut tourner que dans l'interface (`extensionKind` sans `workspace`, ou `browser` sans `main`) ; partielle si elle contribue des vues, panneaux, éditeurs personnalisés, notebooks, débogueurs ou guides. Les webviews créées par code ne sont pas détectables sans exécution.
 - **Mode restreint** : l'état vient du service d'activation de VS Code (`DisabledByTrustRequirement`). Vérifié dans un dossier non approuvé : Error Lens et indent-rainbow « mode restreint », thème et YAML actifs.
+
+## 11 quinquies. Constats de M5 (3 décembre 2026)
+
+![Tableau des tâches](images/m5-taches.png)
+
+- **Stockage** : `dc_core::tasks` sur `workspace.db` ; chaque modification écrit son événement (`created`, `updated`, `status_changed`, `linked`, `unlinked`, `started`, `deleted`) dans la même transaction. Suppression logique. Ordre dans une colonne par position réelle (milieu entre voisins).
+- **Liens** : fichier, dossier (existence vérifiée via le service de fichiers) et branche. Un lien fichier ouvre l'onglet correspondant. Les autres types prévus par le schéma (symbole, commit, test…) sont ignorés à la lecture tant qu'ils ne sont pas gérés.
+- **Démarrer** : `git switch -c feat/<titre-normalisé>` (ou `git switch` si la branche existe) avec le `git` de l'utilisateur, sans fenêtre console ; la tâche passe « En cours ». Refusé en mode restreint (`workspace.untrusted`). Attention : si le dossier ouvert est un sous-dossier d'un dépôt, c'est la branche de ce dépôt qui change (comportement de Git).
+- Vérifié dans la fenêtre sur un dépôt jetable : création au clavier, refus en mode restreint, branche créée et active, liens, glisser-déposer vers « En revue », persistance après rechargement. 18 nouveaux tests Rust (tâches et Git sur dépôts temporaires).
 
 ## 12. Questions encore ouvertes
 

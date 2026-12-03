@@ -4,9 +4,29 @@ import { invoke } from "@tauri-apps/api/core";
 
 import type { ExtHostInfo } from "./generated/ExtHostInfo";
 import type { IpcError } from "./generated/IpcError";
+import type { NewTask } from "./generated/NewTask";
+import type { StartedTask } from "./generated/StartedTask";
+import type { Task } from "./generated/Task";
+import type { TaskEvent } from "./generated/TaskEvent";
+import type { TaskLink } from "./generated/TaskLink";
+import type { TaskLinkKind } from "./generated/TaskLinkKind";
+import type { TaskPatch } from "./generated/TaskPatch";
+import type { TaskStatus } from "./generated/TaskStatus";
 import type { Workspace } from "./generated/Workspace";
 
-export type { ExtHostInfo, IpcError, Workspace };
+export type {
+  ExtHostInfo,
+  IpcError,
+  NewTask,
+  StartedTask,
+  Task,
+  TaskEvent,
+  TaskLink,
+  TaskLinkKind,
+  TaskPatch,
+  TaskStatus,
+  Workspace,
+};
 
 /** Vrai si l'erreur vient d'une commande Rust (forme `{ code, message }`). */
 export function isIpcError(e: unknown): e is IpcError {
@@ -26,6 +46,18 @@ export const ipc = {
   workspaceRecent: (limit = 20) => invoke<Workspace[]>("workspace_recent", { limit }),
   workspaceSetTrust: (id: string, trusted: boolean) =>
     invoke<Workspace>("workspace_set_trust", { id, trusted }),
+
+  tasksList: () => invoke<Task[]>("tasks_list"),
+  taskCreate: (task: NewTask) => invoke<Task>("task_create", { task }),
+  taskUpdate: (id: string, patch: TaskPatch) => invoke<Task>("task_update", { id, patch }),
+  taskMove: (id: string, status: TaskStatus, index: number) => invoke<Task>("task_move", { id, status, index }),
+  taskDelete: (id: string) => invoke<void>("task_delete", { id }),
+  taskLinkAdd: (taskId: string, kind: TaskLinkKind, target: string) =>
+    invoke<TaskLink>("task_link_add", { taskId, kind, target }),
+  taskLinkRemove: (linkId: string) => invoke<void>("task_link_remove", { linkId }),
+  taskEvents: (taskId: string) => invoke<TaskEvent[]>("task_events", { taskId }),
+  /** Crée ou rejoint la branche `feat/…` de la tâche (dossier approuvé uniquement). */
+  taskStart: (id: string) => invoke<StartedTask>("task_start", { id }),
 };
 
 /** Message lisible d'une erreur quelconque (commande Rust, exception JS…). */

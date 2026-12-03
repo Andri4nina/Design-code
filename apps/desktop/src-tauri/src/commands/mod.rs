@@ -1,6 +1,8 @@
 //! Commandes exposées au WebView. Aucune logique métier ici : elle vit dans `dc-core`.
 //! Toutes les erreurs sont des `IpcError` (`{ code, message }`).
 
+pub mod tasks;
+
 use std::path::Path;
 
 use dc_core::ext_host::{ExtHostInfo, uri_path};

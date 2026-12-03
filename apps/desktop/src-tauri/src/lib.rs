@@ -52,6 +52,15 @@ pub fn run() {
             commands::workspace_close,
             commands::workspace_recent,
             commands::workspace_set_trust,
+            commands::tasks::tasks_list,
+            commands::tasks::task_create,
+            commands::tasks::task_update,
+            commands::tasks::task_move,
+            commands::tasks::task_delete,
+            commands::tasks::task_link_add,
+            commands::tasks::task_link_remove,
+            commands::tasks::task_events,
+            commands::tasks::task_start,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Design Code");

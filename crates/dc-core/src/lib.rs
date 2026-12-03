@@ -7,7 +7,10 @@
 pub mod db;
 pub mod error;
 pub mod ext_host;
+pub mod git;
+pub mod tasks;
 pub mod workspace;
 
 pub use error::{CoreError, IpcError, Result};
+pub use tasks::Tasks;
 pub use workspace::{Workspace, Workspaces};

@@ -10,11 +10,14 @@ import { EditorArea } from "../features/editor/EditorArea";
 import { Explorer } from "../features/explorer/Explorer";
 import { ExtensionsPanel } from "../features/extensions/ExtensionsPanel";
 import { SearchPanel } from "../features/search/SearchPanel";
+import { TaskBoard } from "../features/tasks/TaskBoard";
 import { TerminalPanel } from "../features/terminal/TerminalPanel";
 import { errorMessage, type ExtHostInfo, type Workspace } from "../ipc";
 import { Button, Logo, Tag } from "./ui";
 
 type SideView = "explorer" | "search";
+/** Zone centrale : éditeur ou tableau des tâches (l'éditeur reste monté). */
+type CenterView = "editor" | "tasks";
 
 /** Raccourcis globaux, interceptés avant l'éditeur et le terminal. */
 type Shortcut = { match: (e: KeyboardEvent) => boolean; run: () => void };
@@ -30,6 +33,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
   const [side, setSide] = useState<SideView>("explorer");
   const [searchFocus, setSearchFocus] = useState(0);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const [center, setCenter] = useState<CenterView>("editor");
 
   useEffect(() => {
     setupEditor({
@@ -47,7 +51,10 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
     (action: () => Promise<unknown>) => void action().catch((e: unknown) => setError(errorMessage(e))),
     [],
   );
-  const openFile = (uri: monaco.Uri, options?: OpenOptions) => run(() => tabs.open(uri, options));
+  const openFile = (uri: monaco.Uri, options?: OpenOptions) => {
+    setCenter("editor");
+    run(() => tabs.open(uri, options));
+  };
 
   const shellCommands = (): ShellCommand[] => [
     { id: "dc.openFolder", label: "Ouvrir un dossier…", run: openFolderDialog },
@@ -62,6 +69,11 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       },
     },
     { id: "dc.explorer", label: "Afficher l'explorateur (Ctrl+Maj+E)", run: () => setSide("explorer") },
+    {
+      id: "dc.tasks",
+      label: "Afficher / masquer les tâches",
+      run: () => setCenter((c) => (c === "tasks" ? "editor" : "tasks")),
+    },
     { id: "dc.terminal", label: "Afficher / masquer le terminal (Ctrl+`)", run: () => setTerminalOpen((o) => !o) },
     { id: "dc.save", label: "Enregistrer le fichier (Ctrl+S)", run: () => tabs.save() },
     {
@@ -120,7 +132,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
   );
 
   return (
-    <div className="flex h-screen flex-col bg-ink-950 text-ink-100">
+    <div className="flex h-screen flex-col bg-ink-950 text-ink-100 scheme-dark">
       <header className="flex h-11 shrink-0 items-center justify-between gap-4 border-b border-ink-800 px-4">
         <div className="flex min-w-0 items-center gap-3">
           <Logo />
@@ -141,6 +153,13 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
             <>
               <Button onClick={palette} title="Palette de commandes (Ctrl+Maj+P)">
                 Commandes
+              </Button>
+              <Button
+                onClick={() => setCenter((c) => (c === "tasks" ? "editor" : "tasks"))}
+                variant={center === "tasks" ? "primary" : "ghost"}
+                title="Tableau des tâches du dossier"
+              >
+                Tâches
               </Button>
               <Button onClick={() => setTerminalOpen((o) => !o)} title="Afficher / masquer le terminal (Ctrl+`)">
                 Terminal
@@ -200,12 +219,26 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
             </div>
           </section>
           <div className="flex min-w-0 flex-1 flex-col">
-            <EditorArea tabs={tabs} onError={onError} />
+            <div className={center === "editor" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <EditorArea tabs={tabs} onError={onError} />
+            </div>
+            {center === "tasks" && (
+              <TaskBoard
+                root={session.root}
+                trusted={workspace.trusted}
+                activeKey={active}
+                onOpen={(uri) => openFile(uri)}
+                onError={onError}
+              />
+            )}
             <div className={terminalOpen ? "h-72 shrink-0 border-t border-ink-800" : "hidden"}>
               <TerminalPanel root={session.root} visible={terminalOpen} onError={onError} />
             </div>
           </div>
-          <ExtensionsPanel authority={session.authority} trusted={workspace.trusted} />
+          {/* Masqué (pas démonté) pendant l'affichage des tâches, qui ont besoin de la largeur. */}
+          <div className={center === "tasks" ? "hidden" : "flex"}>
+            <ExtensionsPanel authority={session.authority} trusted={workspace.trusted} />
+          </div>
         </div>
       ) : (
         <div className="flex flex-1 items-center justify-center text-sm text-ink-500">

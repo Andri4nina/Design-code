@@ -1,6 +1,17 @@
 use serde::Serialize;
 use ts_rs::TS;
 
+/// Échecs d'une commande `git`.
+#[derive(Debug, thiserror::Error)]
+pub enum GitError {
+    #[error("git est introuvable ({0}) ; installez Git et redémarrez Design Code")]
+    Unavailable(std::io::Error),
+    #[error("ce dossier n'est pas un dépôt Git")]
+    NotARepo,
+    #[error("{0}")]
+    Failed(String),
+}
+
 pub type Result<T> = std::result::Result<T, CoreError>;
 
 /// Erreurs du moteur. Chaque variante a un code stable, exposé au WebView.
@@ -16,6 +27,10 @@ pub enum CoreError {
     Io(#[from] std::io::Error),
     #[error("migration : {0}")]
     Migration(String),
+    #[error("{0}")]
+    Invalid(String),
+    #[error("git : {0}")]
+    Git(GitError),
 }
 
 impl CoreError {
@@ -27,6 +42,10 @@ impl CoreError {
             CoreError::Db(_) => "db.error",
             CoreError::Io(_) => "fs.io",
             CoreError::Migration(_) => "db.migration",
+            CoreError::Invalid(_) => "core.invalid",
+            CoreError::Git(GitError::Unavailable(_)) => "git.unavailable",
+            CoreError::Git(GitError::NotARepo) => "git.not_repo",
+            CoreError::Git(GitError::Failed(_)) => "git.failed",
         }
     }
 }
