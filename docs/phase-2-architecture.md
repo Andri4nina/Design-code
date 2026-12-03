@@ -1,0 +1,341 @@
+# Design Code — Phase 2 : Architecture
+
+> Statut : **v1, proposée** — 3 décembre 2026
+> Base : [étude technique (Phase 1)](phase-1-etude-technique.md) et [prototype Extension Host](prototype-extension-host.md) (✅ Windows).
+> Ce document décrit l'architecture **cible** du MVP (Phase 3). Rien de ce qui est décrit ici n'est implémenté, sauf ce qui est marqué **✅ prototype**.
+> Les décisions structurantes sont détaillées dans les [ADR](adr/README.md).
+
+---
+
+## 0. Résumé
+
+| Couche | Rôle | Techno |
+| --- | --- | --- |
+| **Shell** (WebView) | Interface : disposition modulaire, explorateur, onglets, panneaux, palette | React 19 + Tailwind v4 + Vite |
+| **Éditeur** (WebView) | Monaco + services VS Code (thèmes, langages, extensions, terminal, recherche) | `@codingame/monaco-vscode-api` |
+| **Core Engine** (Rust) | Projet, processus, SQLite, permissions, secrets, Git, Tree-sitter | crate `dc-core` (sans Tauri) |
+| **Pont Tauri** (Rust) | Commandes / événements / canaux exposés au WebView, cycle de vie des sidecars | `apps/desktop/src-tauri` |
+| **Extension Host** (sidecar) | Exécute les extensions VS Code, fournit fichiers, terminal et recherche à l'éditeur | Serveur REH VSCodium (Node) ✅ prototype |
+| **Agent IA** (sidecar, Phase 4) | Agent de code | OpenCode derrière `AiAgentProvider` |
+
+Principes :
+1. **Rust décide, le WebView affiche.** Toute action sensible (écrire hors éditeur, lancer un processus, réseau, secret) passe par le Core Engine et son système de permissions.
+2. **On réutilise VS Code là où il est déjà bon** (éditeur, extensions, terminal, recherche) et on écrit nous-mêmes ce qui fait la différence (shell, preview, tâches, éditeur visuel).
+3. **Chaque module est livrable seul** (risque n°4 de l'étude : périmètre énorme pour un développeur seul).
+4. **Rien de fictif** : une fonction absente est absente de l'interface, pas simulée.
+
+---
+
+## 1. Processus
+
+```
+┌────────────────────────── Process Tauri (Rust) ──────────────────────────┐
+│  src-tauri (pont)  ──►  dc-core : workspace · process · db · perms       │
+│                                   secrets · git · syntax (Tree-sitter)   │
+│  Supervisor : Job Object (Windows) / groupe de processus (Unix)          │
+└──────┬───────────────────────┬───────────────────────┬───────────────────┘
+       │ IPC Tauri             │ lance + surveille     │ lance + surveille
+┌──────▼───────────┐  WS  ┌────▼──────────────────┐  ┌─▼──────────────────────┐
+│ WebView          │◄────►│ REH VSCodium (Node)   │  │ Processus du projet    │
+│ Shell React      │ jeton│ extension host        │  │ dev server, tests,     │
+│ + Monaco         │      │ fichiers · pty · rg   │  │ builds (preview)       │
+└──────────────────┘      └───────────────────────┘  └────────────────────────┘
+```
+
+| Processus | Lancé par | Durée de vie | Arrêt |
+| --- | --- | --- | --- |
+| Tauri | utilisateur | session | — |
+| REH VSCodium | `src-tauri` au démarrage ✅ | session ; redémarré s'il plante (max 3 fois / 5 min) | Job Object ✅ / `PR_SET_PDEATHSIG` (Linux) / surveillance du parent (macOS) |
+| Processus projet | Core Engine sur demande | jusqu'à arrêt ou fermeture du workspace | arbre de processus tué en entier |
+| OpenCode (Phase 4) | Core Engine | à la demande | idem |
+
+Réseau : tout écoute sur `127.0.0.1`, port libre, jeton aléatoire par session ✅. Aucun port exposé sur le réseau.
+
+---
+
+## 2. Arborescence cible
+
+```
+apps/
+  desktop/
+    src/                       # WebView
+      app/                     # composition, routes internes, providers
+      shell/                   # disposition, panneaux, barre d'activité, palette
+      editor/                  # setup monaco-vscode-api ✅, ouverture d'éditeurs
+      features/
+        explorer/  search/  terminal/  extensions/  tasks/  preview/
+      ipc/                     # client typé des commandes Rust (généré + wrappers)
+      stores/                  # état global (Zustand)
+    src-tauri/
+      src/
+        lib.rs                 # Builder, plugins, état, commandes
+        commands/              # une fonction par commande, aucune logique métier
+        sidecars/ext_host.rs   # ✅ prototype (à déplacer ici)
+      resources/ext-host/      # REH embarqué en production
+crates/
+  dc-core/                     # logique métier, testable sans Tauri
+    src/ workspace/ process/ db/ perms/ secrets/ tasks/ detect/ error.rs
+```
+
+`apps/website` ne change pas.
+
+`Cargo.toml` à la racine devient un **workspace** (`apps/desktop/src-tauri`, `crates/*`). Voir [ADR 0006](adr/0006-core-rust-sans-tauri.md).
+
+---
+
+## 3. Shell (WebView)
+
+### 3.1 Disposition
+
+- Zones : **barre d'activité** (gauche), **panneau latéral** (explorateur, recherche, extensions, tâches), **zone d'édition** (groupes d'onglets, découpage), **panneau bas** (terminal, problèmes, sortie), **barre d'état**.
+- Disposition sérialisée en JSON dans la base globale (par workspace) : panneaux visibles, tailles, onglets ouverts.
+- Palette de commandes (`Ctrl+Shift+P`) : commandes du shell + commandes VS Code (`ICommandService`).
+- L'interface « spatiale » de la spec est une **évolution** de ce shell (Phase 4), pas un prérequis du MVP.
+
+### 3.2 Ce qui vient de VS Code (service overrides)
+
+| Besoin | Paquet `@codingame/monaco-vscode-*` (v38) | Statut |
+| --- | --- | --- |
+| Thèmes, grammaires, langages, configuration, raccourcis | `theme`, `textmate`, `languages`, `configuration`, `keybindings` | ✅ prototype |
+| Extensions Node | `remote-agent` | ✅ prototype |
+| Éditeurs (visibles par les extensions) | `editor` | ✅ prototype — `openEditor` à implémenter |
+| Fichiers | `files` | à prototyper |
+| Terminal (pty du REH) | `terminal` | à prototyper |
+| Recherche (ripgrep du REH) | `search` | à prototyper |
+| Gestion des extensions + galerie Open VSX | `extensions`, `extension-gallery` | à prototyper |
+
+Les paquets `views` / `workbench` (qui rendent l'interface de VS Code) **ne sont pas utilisés** : le shell est le nôtre ([ADR 0001](adr/0001-base-tauri-react-monaco-vscode-api.md)). Les vues contribuées par les extensions (arbres, webviews) devront être rendues par le shell — **risque** à mesurer en Phase 3.
+
+### 3.3 Fichiers : une seule source de vérité
+
+- Les **fichiers ouverts dans l'éditeur** passent par le système de fichiers du REH (`vscode-remote://`) ✅. C'est indispensable pour que les extensions voient les mêmes fichiers que l'utilisateur.
+- L'**explorateur** et la **recherche** utilisent aussi le REH (`IFileService`, `ISearchService`) : pas de double lecture.
+- Le **Core Engine** lit le disque directement pour ce qui n'est pas de l'édition (détection de projet, indexation Tree-sitter, tâches). Quand il **écrit** (diff IA, éditeur visuel, génération CI), il passe par la commande `fs_apply_edit` (§4), qui demande la permission, écrit, et le watcher du REH propage la modification aux éditeurs ouverts.
+
+### 3.4 État
+
+- **Zustand** pour l'état du shell (disposition, workspace courant, panneaux). Les données métier (tâches…) restent en Rust/SQLite ; le WebView ne garde qu'un cache.
+- Pas d'état React pour les fichiers ni les modèles Monaco : ce sont les services VS Code qui les possèdent.
+
+### 3.5 Styles
+
+Tailwind v4 uniquement ([ADR 0008](adr/0008-tailwind-uniquement.md)). Les jetons de couleur (`ink`, `signal`, `flare`) sont partagés avec le site via `@theme`.
+
+---
+
+## 4. Contrat IPC Rust ↔ React
+
+### 4.1 Règles
+
+- **Commandes** Tauri pour requête/réponse, nommées `domaine_action` (`workspace_open`, `task_create`).
+- **Événements** pour les notifications (`workspace://changed`, `ext-host://status`).
+- **Canaux** (`tauri::ipc::Channel`) pour les flux (sortie d'un processus).
+- Types partagés générés depuis Rust avec **`ts-rs`** dans `src/ipc/generated/` (jamais écrits à la main).
+- Erreurs : toujours `{ code: string, message: string, details?: unknown }`. Codes stables (`perm.denied`, `fs.not_found`, `process.spawn_failed`…).
+- Les capacités Tauri (`capabilities/*.json`) n'autorisent que nos commandes et les plugins nécessaires ; activer `security.csp` (aujourd'hui `null`) avant la première version publique.
+
+### 4.2 Commandes du MVP
+
+| Domaine | Commande | Entrée → Sortie | Permission |
+| --- | --- | --- | --- |
+| Extension Host | `ext_host_info` ✅ | — → `{port, token, workspace}` | — |
+| | `ext_host_restart` | — → `ExtHostInfo` | — |
+| Workspace | `workspace_open` | `{path}` → `Workspace` | confiance demandée si nouveau |
+| | `workspace_recent` | — → `Workspace[]` | — |
+| | `workspace_set_trust` | `{id, trusted}` → `()` | confirmation utilisateur |
+| Détection | `project_detect` | `{workspaceId}` → `ProjectInfo` (adaptateurs, commandes, capacités) | — |
+| Fichiers | `fs_apply_edit` | `{workspaceId, edits: FileEdit[], origin}` → `ApplyResult` | `fs.write` selon `origin` |
+| Processus | `process_run` | `{workspaceId, command, args, cwd, env, channel}` → `RunId` | `process.run` |
+| | `process_kill` | `{runId}` → `()` | — |
+| Tâches | `task_list` / `task_create` / `task_update` / `task_delete` | … → `Task` | — |
+| | `task_link` / `task_unlink` | `{taskId, kind, target}` → `TaskLink` | — |
+| Permissions | `perm_list` / `perm_set` | … → `Policy` | confirmation utilisateur |
+| Secrets | `secret_set` / `secret_delete` / `secret_exists` | `{key}` → … | **jamais** de `secret_get` côté WebView |
+
+Les secrets ne quittent jamais Rust : c'est le Core Engine qui les injecte dans les requêtes ou l'environnement des processus.
+
+---
+
+## 5. Données (SQLite)
+
+### 5.1 Fichiers
+
+| Base | Emplacement | Contenu |
+| --- | --- | --- |
+| Globale | `<app_data>/design-code.db` | workspaces connus, confiance, disposition, réglages de l'app |
+| Par workspace | `<app_data>/workspaces/<id>/workspace.db` | tâches, liens, permissions, historique d'exécutions |
+
+Rien n'est écrit dans le dépôt de l'utilisateur sans son accord (pas de dossier `.design-code/` imposé). `<id>` = UUID v7 attribué à l'ouverture et associé au chemin canonique.
+
+Accès : `rusqlite` (bundled), WAL, migrations SQL numérotées embarquées (`include_str!`), version suivie par `PRAGMA user_version`. Voir [ADR 0005](adr/0005-sqlite-et-trousseau.md).
+
+### 5.2 Schéma initial
+
+```sql
+-- design-code.db
+CREATE TABLE workspace (
+  id          TEXT PRIMARY KEY,        -- UUID v7
+  path        TEXT NOT NULL UNIQUE,    -- chemin canonique
+  name        TEXT NOT NULL,
+  trusted     INTEGER NOT NULL DEFAULT 0,
+  layout      TEXT,                    -- JSON de la disposition
+  opened_at   TEXT NOT NULL            -- ISO 8601 UTC
+);
+CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- JSON
+
+-- workspace.db
+CREATE TABLE task (
+  id          TEXT PRIMARY KEY,        -- UUID v7
+  title       TEXT NOT NULL,
+  body        TEXT NOT NULL DEFAULT '',
+  status      TEXT NOT NULL CHECK (status IN ('todo','doing','review','done')),
+  priority    INTEGER NOT NULL DEFAULT 0,
+  position    REAL NOT NULL,           -- ordre dans la colonne
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  deleted_at  TEXT                     -- suppression logique (synchro future)
+);
+CREATE TABLE task_link (
+  id          TEXT PRIMARY KEY,
+  task_id     TEXT NOT NULL REFERENCES task(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL CHECK (kind IN ('file','folder','symbol','branch','commit',
+                'test','sonar_issue','pipeline_run','preview_element')),
+  target      TEXT NOT NULL,           -- chemin relatif, nom de branche, sha, id…
+  meta        TEXT,                    -- JSON (ex. symbole Tree-sitter)
+  created_at  TEXT NOT NULL
+);
+CREATE TABLE task_event (              -- journal, base de la synchro future
+  id          TEXT PRIMARY KEY,
+  task_id     TEXT NOT NULL,
+  type        TEXT NOT NULL,           -- created, status_changed, linked…
+  payload     TEXT NOT NULL,           -- JSON
+  at          TEXT NOT NULL
+);
+CREATE TABLE permission (
+  subject     TEXT NOT NULL,           -- 'ai', 'visual_editor', 'ci_builder', 'user_script'
+  action      TEXT NOT NULL,           -- 'fs.write', 'process.run', 'net', 'git.push', 'deploy'
+  scope       TEXT NOT NULL DEFAULT '*',
+  decision    TEXT NOT NULL CHECK (decision IN ('allow','ask','deny')),
+  PRIMARY KEY (subject, action, scope)
+);
+CREATE TABLE run (                     -- exécutions de processus (preview, tests, builds)
+  id          TEXT PRIMARY KEY,
+  kind        TEXT NOT NULL,           -- 'preview','test','build','script'
+  command     TEXT NOT NULL,           -- sans secrets
+  started_at  TEXT NOT NULL,
+  ended_at    TEXT,
+  exit_code   INTEGER
+);
+CREATE INDEX task_link_task ON task_link(task_id);
+CREATE INDEX task_event_task ON task_event(task_id, at);
+```
+
+Les tables SonarQube, tests et CI/CD seront ajoutées par migration avec leurs modules (Phase 4).
+
+---
+
+## 6. Sécurité et permissions
+
+### 6.1 Confiance du workspace
+
+Inspirée du *Workspace Trust* de VS Code :
+
+| | Non approuvé (défaut pour un dossier inconnu) | Approuvé |
+| --- | --- | --- |
+| Lecture / édition | ✅ | ✅ |
+| Extensions | déclaratives seulement (thèmes, grammaires) ; extensions de code désactivées pour ce workspace | ✅ |
+| Terminal | ✅ (action explicite de l'utilisateur) | ✅ |
+| Lancer le projet, tests, preview | ❌ | ✅ |
+| Agent IA : écrire / exécuter | ❌ | selon la politique |
+
+La confiance est demandée à la première ouverture, stockée dans `workspace.trusted`, modifiable à tout moment.
+
+### 6.2 Politique `allow / ask / deny`
+
+- Chaque action sensible déclenchée par autre chose qu'un geste direct de l'utilisateur (IA, éditeur visuel, générateur CI, script) appelle `perms::check(subject, action, scope)`.
+- `ask` → boîte de dialogue dans le shell, avec le **diff** ou la **commande exacte**. Rien n'est écrit avant la validation.
+- Valeurs par défaut : `fs.write` = ask, `process.run` = ask, `net` = ask, `git.push` = ask, `deploy` = **ask, non modifiable en `allow` pour la production**.
+
+### 6.3 Autres règles
+
+- Secrets dans le trousseau de l'OS (`keyring`), jamais en SQLite, jamais dans les logs, jamais envoyés au WebView.
+- Les commandes enregistrées dans `run.command` sont nettoyées des variables secrètes.
+- Le REH n'écoute que sur `127.0.0.1` avec jeton ✅ ; CORS limité à l'origine du WebView ✅.
+
+---
+
+## 7. Extensions
+
+- **Registre** : Open VSX (`https://open-vsx.org`) configurable ; jamais le Visual Studio Marketplace ([ADR 0003](adr/0003-open-vsx.md)).
+- Installation par l'interface (galerie) et depuis un `.vsix`, avec avertissement de licence.
+- Extensions installées dans `<app_data>/ext-host/extensions` (aujourd'hui `src-tauri/ext-host/user-extensions` dans le prototype).
+- Page de compatibilité par extension : `engines.vscode` comparé à la version d'API supportée (1.142), erreurs d'activation remontées par `IExtensionService` ✅ (déjà affichées dans le prototype).
+- **Alignement des versions** : client monaco-vscode-api et serveur REH doivent viser le même commit VS Code. Le prototype tolère un écart (1.142 / 1.143) en réécrivant `product.json`. Cible : **compiler le REH VSCodium à la version exacte** du client en CI ([ADR 0002](adr/0002-extension-host-reh-vscodium.md)).
+
+---
+
+## 8. Détection de projet et preview
+
+Adaptateurs déclaratifs en Rust (`dc-core::detect`), un par écosystème (cf. étude §4.1). Sortie :
+
+```rust
+pub struct ProjectInfo {
+    pub adapters: Vec<AdapterMatch>,   // ex. "vite-react", "cargo", "tauri"
+    pub package_manager: Option<String>,
+    pub commands: Vec<ProjectCommand>, // { id: "dev", label, program, args, capability: Preview(Web) }
+}
+```
+
+Preview web (MVP) : `process_run` sur la commande `dev`, port libre passé quand le framework le permet, sinon lu dans la sortie ; affichage dans un panneau (iframe sur `http://127.0.0.1:<port>`), avec bouton « ouvrir dans le navigateur » (utile sous Linux, risque WebKitGTK).
+
+---
+
+## 9. Tests et qualité du code de Design Code
+
+| Couche | Outil |
+| --- | --- |
+| `dc-core` | `cargo test` (tests unitaires + intégration avec SQLite en mémoire et dossiers temporaires) |
+| `src-tauri` | tests de commandes avec `tauri::test` (mock runtime) |
+| WebView | `bun test` pour la logique pure ; Playwright piloté par CDP sur WebView2 pour les parcours (déjà utilisé manuellement pendant le prototype) |
+| Lint | `cargo clippy -D warnings`, `cargo fmt --check`, `tsc --noEmit`, ESLint |
+| CI | GitHub Actions sur `stage/dev`, `stage/test`, `main` : lint + tests ; builds Tauri via `tauri-action` sur les tags |
+
+Un test n'est déclaré réussi que s'il a réellement tourné.
+
+---
+
+## 10. Découpage du MVP (Phase 3)
+
+Ordre conçu pour que chaque étape soit utilisable seule et taguée `v0.x.0-dev.N` sur `stage/dev`.
+
+| # | Livrable | Contenu | Version visée |
+| --- | --- | --- | --- |
+| M1 | **Socle** | workspace Cargo + `dc-core`, `ts-rs`, gestion d'erreurs, SQLite + migrations, CI lint/tests | 0.3.0 |
+| M2 | **Ouvrir un dossier** | sélecteur de dossier, récents, confiance, explorateur (`files`), onglets, `openEditor` | 0.4.0 |
+| M3 | **Terminal + recherche** | `terminal` et `search` via le REH, panneau bas, palette de commandes | 0.5.0 |
+| M4 | **Extensions** | galerie Open VSX, installation/désinstallation, `.vsix`, page de compatibilité | 0.6.0 |
+| M5 | **Tâches** | tableau Kanban, liens fichiers/branches, Start Task (branche `feat/…`) | 0.7.0 |
+| M6 | **Preview web** | détection Vite/Next, lancement, panneau, logs | 0.8.0 |
+| M7 | **Distribution Windows** | REH en ressource, installeur NSIS non signé, mise à jour signée (clé updater) | 0.9.0 |
+
+Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), agent IA (OpenCode), SonarQube, tests du projet utilisateur, CI/CD, Stitch, Linux/macOS signés.
+
+---
+
+## 11. Risques propres à l'architecture
+
+| Risque | Mitigation |
+| --- | --- |
+| Vues contribuées par les extensions (arbres, webviews) à rendre dans notre shell | Prototype dédié au début de M4 ; afficher « non supporté » plutôt que casser |
+| Écart de version client/serveur VS Code | REH compilé à la version exacte (CI), test de connexion automatique |
+| Deux écrivains sur le disque (REH et Core) | Écritures du Core uniquement via `fs_apply_edit`, propagées par le watcher du REH |
+| Taille de l'installeur (REH ≈ 80 Mo) | Accepté (toujours inférieur à Electron) ; compression NSIS |
+| Linux/macOS non validés | Matrice CI dès M1 ; validation manuelle avant d'annoncer ces plateformes |
+
+---
+
+## 12. Questions encore ouvertes
+
+1. **Plateforme du MVP** : Windows d'abord (hypothèse retenue dans ce document, M7) ou les trois ?
+2. **Signature** : builds non signés jusqu'à la 1.0 ?
+3. **IA par défaut** (Phase 4) : Ollama local ou fournisseur cloud avec clé utilisateur ?

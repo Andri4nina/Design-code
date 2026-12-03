@@ -14,6 +14,8 @@ apps/
 
 - [Phase 1 — Étude technique](docs/phase-1-etude-technique.md)
 - [Prototype Extension Host](docs/prototype-extension-host.md)
+- [Phase 2 — Architecture](docs/phase-2-architecture.md)
+- [Décisions d'architecture (ADR)](docs/adr/README.md)
 
 ## Site officiel
 

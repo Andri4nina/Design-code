@@ -328,8 +328,8 @@ L'extension **SonarQube for IDE** (ex-SonarLint) en « connected mode » pourrai
 ## 16. Prochaine étape — Phase 2
 
 1. Prototype technique d'extension host (§2.5) sur une branche `feat/prototype-extension-host`.
-2. Document d'architecture : modules, contrats IPC Rust ↔ React, schéma SQLite, modèle de permissions.
-3. ADR (Architecture Decision Records) dans `docs/adr/` pour chaque décision de ce document.
+2. Document d'architecture : modules, contrats IPC Rust ↔ React, schéma SQLite, modèle de permissions → [phase-2-architecture.md](phase-2-architecture.md).
+3. ADR (Architecture Decision Records) → [docs/adr](adr/README.md).
 
 ---
 
