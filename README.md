@@ -49,6 +49,22 @@ cd apps/website; bun install; bun run dev
 
 **Ajouter une page** : créer la route dans `src/app/` puis l'ajouter à `publicRoutes` dans `src/lib/site.ts` pour qu'elle apparaisse dans le sitemap.
 
+## Application (IDE)
+
+```powershell
+cd apps/desktop; bun install
+```
+
+```powershell
+bun run ext-host:fetch
+```
+
+```powershell
+bun run tauri dev
+```
+
+Au démarrage, Design Code rouvre le dernier dossier ouvert (ou affiche l'écran d'accueil). La variable `DESIGN_CODE_WORKSPACE` impose un dossier, par exemple `apps/desktop/prototype-fixtures`. Un dossier jamais approuvé s'ouvre en **mode restreint**.
+
 ## Contribuer
 
 Voir [CONTRIBUTING.md](CONTRIBUTING.md) (branches, conventions, Tailwind uniquement).

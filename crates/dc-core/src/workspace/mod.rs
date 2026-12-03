@@ -114,6 +114,14 @@ impl Workspaces {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
+    /// Dernier workspace ouvert dont le dossier existe encore.
+    pub fn last_existing(&self) -> Result<Option<Workspace>> {
+        Ok(self
+            .recent(50)?
+            .into_iter()
+            .find(|w| Path::new(&w.path).is_dir()))
+    }
+
     pub fn get(&self, id: &str) -> Result<Workspace> {
         get(&self.conn.lock().unwrap(), id)
     }
@@ -228,6 +236,19 @@ mod tests {
         let ids: Vec<_> = f.ws.recent(10).unwrap().into_iter().map(|w| w.id).collect();
         assert_eq!(ids, [a.id.clone(), b.id]);
         assert_eq!(f.ws.recent(1).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn dernier_workspace_existant() {
+        let f = fixture();
+        assert!(f.ws.last_existing().unwrap().is_none());
+        let a = f.ws.open_folder(&project(&f, "a")).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        let b_path = project(&f, "b");
+        f.ws.open_folder(&b_path).unwrap();
+        // « b » est le plus récent mais a été supprimé : on revient à « a ».
+        std::fs::remove_dir(&b_path).unwrap();
+        assert_eq!(f.ws.last_existing().unwrap().unwrap().id, a.id);
     }
 
     #[test]

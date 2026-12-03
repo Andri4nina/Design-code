@@ -1,7 +1,7 @@
 {
   "name": "design-code-desktop",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
     "@codingame/monaco-vscode-api": "38.0.0",
     "@codingame/monaco-vscode-configuration-service-override": "38.0.0",
     "@codingame/monaco-vscode-editor-service-override": "38.0.0",
+    "@codingame/monaco-vscode-extension-gallery-service-override": "38.0.0",
     "@codingame/monaco-vscode-json-default-extension": "38.0.0",
     "@codingame/monaco-vscode-keybindings-service-override": "38.0.0",
     "@codingame/monaco-vscode-languages-service-override": "38.0.0",
@@ -27,7 +28,9 @@
     "@codingame/monaco-vscode-theme-defaults-default-extension": "38.0.0",
     "@codingame/monaco-vscode-theme-service-override": "38.0.0",
     "@codingame/monaco-vscode-typescript-basics-default-extension": "38.0.0",
+    "@codingame/monaco-vscode-workspace-trust-service-override": "38.0.0",
     "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-dialog": "2",
     "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@38.0.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

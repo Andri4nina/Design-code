@@ -7,6 +7,8 @@
   ],
   "permissions": [
     "core:default",
-    "log:default"
+    "log:default",
+    "dialog:allow-open",
+    "dialog:allow-ask"
   ]
 }

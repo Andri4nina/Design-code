@@ -15,6 +15,7 @@ pub fn run() {
                 .level(log::LevelFilter::Info)
                 .build(),
         )
+        .plugin(tauri_plugin_dialog::init())
         .manage(ExtHostState::default())
         .manage(CurrentWorkspace::default())
         .setup(|app| {
@@ -22,13 +23,20 @@ pub fn run() {
 
             // Base globale (workspaces, réglages) : sans elle l'application ne démarre pas.
             let workspaces = Workspaces::open(&data_dir)?;
-            let folder = ext_host::workspace_dir();
-            match workspaces.open_folder(&folder) {
-                Ok(w) => {
-                    log::info!("workspace « {} » ({})", w.name, w.id);
-                    app.state::<CurrentWorkspace>().set(w);
+            let initial = match ext_host::forced_workspace() {
+                Some(folder) => Some(folder),
+                None => workspaces
+                    .last_existing()?
+                    .map(|w| std::path::PathBuf::from(w.path)),
+            };
+            if let Some(folder) = initial {
+                match workspaces.open_folder(&folder) {
+                    Ok(w) => {
+                        log::info!("workspace « {} » ({})", w.name, w.id);
+                        app.state::<CurrentWorkspace>().set(Some(w));
+                    }
+                    Err(e) => log::warn!("workspace {} non ouvert : {e}", folder.display()),
                 }
-                Err(e) => log::warn!("workspace {} non enregistré : {e}", folder.display()),
             }
             app.manage(workspaces);
 
@@ -40,6 +48,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::ext_host_info,
             commands::workspace_current,
+            commands::workspace_open,
+            commands::workspace_close,
             commands::workspace_recent,
             commands::workspace_set_trust,
         ])

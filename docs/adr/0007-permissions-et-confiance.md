@@ -1,6 +1,6 @@
 # 0007 — Confiance du workspace et permissions allow/ask/deny
 
-**Statut** : Proposée — 3 décembre 2026
+**Statut** : Acceptée — 3 décembre 2026 (confiance du workspace en place en M2 ; politique allow/ask/deny à venir)
 
 ## Contexte
 Design Code exécute du code qui n'est pas le sien : extensions, scripts du projet, agent IA. La spec interdit toute écriture ou tout déploiement sans validation.

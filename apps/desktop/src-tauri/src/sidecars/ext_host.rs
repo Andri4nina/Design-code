@@ -11,7 +11,13 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use dc_core::IpcError;
-pub use dc_core::ext_host::ExtHostInfo;
+
+/// Connexion au serveur (le dossier ouvert est ajouté par la commande `ext_host_info`).
+#[derive(Clone)]
+pub struct ExtHostConn {
+    pub port: u16,
+    pub token: String,
+}
 
 #[derive(Default)]
 pub struct ExtHostState {
@@ -19,12 +25,12 @@ pub struct ExtHostState {
     /// Windows : Job Object « kill on close » — fermé (donc enfants tués) quand le process Tauri meurt.
     #[cfg(windows)]
     job: Mutex<Option<win32job::Job>>,
-    info: Mutex<Option<ExtHostInfo>>,
+    info: Mutex<Option<ExtHostConn>>,
     error: Mutex<Option<String>>,
 }
 
 impl ExtHostState {
-    pub fn info(&self) -> Result<ExtHostInfo, IpcError> {
+    pub fn conn(&self) -> Result<ExtHostConn, IpcError> {
         if let Some(info) = self.info.lock().unwrap().clone() {
             return Ok(info);
         }
@@ -70,23 +76,9 @@ fn server_dir() -> PathBuf {
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("ext-host"))
 }
 
-/// Dossier ouvert : variable `DESIGN_CODE_WORKSPACE`, sinon les fichiers d'essai du prototype.
-pub fn workspace_dir() -> PathBuf {
-    std::env::var_os("DESIGN_CODE_WORKSPACE")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../prototype-fixtures"))
-}
-
-fn to_uri_path(path: &Path) -> String {
-    let s = dunce::canonicalize(path)
-        .unwrap_or_else(|_| path.to_path_buf())
-        .to_string_lossy()
-        .replace('\\', "/");
-    if s.starts_with('/') {
-        s
-    } else {
-        format!("/{s}")
-    }
+/// Dossier imposé au démarrage par la variable `DESIGN_CODE_WORKSPACE` (tests, développement).
+pub fn forced_workspace() -> Option<PathBuf> {
+    std::env::var_os("DESIGN_CODE_WORKSPACE").map(PathBuf::from)
 }
 
 /// Origine du WebView : seule origine autorisée (CORS) à lire les ressources des extensions
@@ -156,7 +148,7 @@ type JobGuard = Option<win32job::Job>;
 #[cfg(not(windows))]
 type JobGuard = ();
 
-fn spawn(data_dir: PathBuf) -> Result<(Child, ExtHostInfo, JobGuard), String> {
+fn spawn(data_dir: PathBuf) -> Result<(Child, ExtHostConn, JobGuard), String> {
     let dir = server_dir();
     let node = dir.join(if cfg!(windows) { "node.exe" } else { "node" });
     let main = dir.join("out").join("server-main.js");
@@ -232,13 +224,5 @@ fn spawn(data_dir: PathBuf) -> Result<(Child, ExtHostInfo, JobGuard), String> {
         std::thread::sleep(Duration::from_millis(150));
     }
 
-    Ok((
-        child,
-        ExtHostInfo {
-            port,
-            token,
-            workspace: to_uri_path(&workspace_dir()),
-        },
-        job,
-    ))
+    Ok((child, ExtHostConn { port, token }, job))
 }

@@ -98,11 +98,11 @@ crates/
 | --- | --- | --- |
 | Thèmes, grammaires, langages, configuration, raccourcis | `theme`, `textmate`, `languages`, `configuration`, `keybindings` | ✅ prototype |
 | Extensions Node | `remote-agent` | ✅ prototype |
-| Éditeurs (visibles par les extensions) | `editor` | ✅ prototype — `openEditor` à implémenter |
-| Fichiers | `files` | à prototyper |
+| Éditeurs (visibles par les extensions) | `editor` | ✅ M2 — `openEditor` ouvre un onglet Design Code |
+| Fichiers | service de fichiers du REH (`vscode-remote`) | ✅ M2 — explorateur et onglets |
 | Terminal (pty du REH) | `terminal` | à prototyper |
 | Recherche (ripgrep du REH) | `search` | à prototyper |
-| Gestion des extensions + galerie Open VSX | `extensions`, `extension-gallery` | à prototyper |
+| Gestion des extensions + galerie Open VSX | `extension-gallery` (activation, mode restreint ✅ M2) ; galerie Open VSX | M4 |
 
 Les paquets `views` / `workbench` (qui rendent l'interface de VS Code) **ne sont pas utilisés** : le shell est le nôtre ([ADR 0001](adr/0001-base-tauri-react-monaco-vscode-api.md)). Les vues contribuées par les extensions (arbres, webviews) devront être rendues par le shell — **risque** à mesurer en Phase 3.
 
@@ -311,7 +311,7 @@ Ordre conçu pour que chaque étape soit utilisable seule et taguée `v0.x.0-dev
 | # | Livrable | Contenu | Version visée |
 | --- | --- | --- | --- |
 | M1 ✅ | **Socle** | workspace Cargo + `dc-core`, `ts-rs`, gestion d'erreurs, SQLite + migrations, CI lint/tests | 0.3.0 |
-| M2 | **Ouvrir un dossier** | sélecteur de dossier, récents, confiance, explorateur (`files`), onglets, `openEditor` | 0.4.0 |
+| M2 ✅ | **Ouvrir un dossier** | sélecteur de dossier, récents, confiance, explorateur (`files`), onglets, `openEditor` | 0.4.0 |
 | M3 | **Terminal + recherche** | `terminal` et `search` via le REH, panneau bas, palette de commandes | 0.5.0 |
 | M4 | **Extensions** | galerie Open VSX, installation/désinstallation, `.vsix`, page de compatibilité | 0.6.0 |
 | M5 | **Tâches** | tableau Kanban, liens fichiers/branches, Start Task (branche `feat/…`) | 0.7.0 |
@@ -333,6 +333,13 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 | Linux/macOS non validés | Matrice CI dès M1 ; validation manuelle avant d'annoncer ces plateformes |
 
 ---
+
+## 11 bis. Constats de M2 (3 décembre 2026)
+
+- **Mode restreint réel** : il faut `enableWorkspaceTrust: true` (sinon VS Code web considère tout dossier comme approuvé) et le service d'activation des extensions (`extension-gallery`). Vérifié : dans un dossier non approuvé, `vscode.git`, `vscode.typescript-language-features` et Error Lens sont désactivés ; YAML et le thème, qui déclarent `untrustedWorkspaces.supported: true`, restent actifs.
+- **Surveillance du disque** : la surveillance récursive ne remonte aucun événement via le serveur REH sous Windows ; l'explorateur surveille donc chaque dossier déplié (non récursif). À réexaminer avec la version exacte du REH.
+- **`ms-vscode.js-debug-companion`** n'est plus chargée : extension de type `ui`, elle exige un hôte d'extensions dans le WebView, que Design Code n'a pas.
+- **Changer de dossier recharge le WebView** : les services VS Code ne s'initialisent qu'une fois par page.
 
 ## 12. Questions encore ouvertes
 

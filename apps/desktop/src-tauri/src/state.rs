@@ -11,8 +11,8 @@ impl CurrentWorkspace {
         self.0.lock().unwrap().clone()
     }
 
-    pub fn set(&self, w: Workspace) {
-        *self.0.lock().unwrap() = Some(w);
+    pub fn set(&self, w: Option<Workspace>) {
+        *self.0.lock().unwrap() = w;
     }
 
     /// Met à jour la copie si `w` est le workspace courant.

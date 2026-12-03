@@ -1,10 +1,9 @@
 /**
- * Initialisation des services VS Code (monaco-vscode-api) — prototype Extension Host.
+ * Initialisation des services VS Code (monaco-vscode-api).
  *
- * Deux modes :
- *  - local : thèmes, grammaires TextMate et langages VS Code dans le WebView (aucun Node.js) ;
- *  - distant : en plus, connexion à l'Extension Host Node.js (serveur VSCodium) lancé en sidecar
- *    par le moteur Rust, sur 127.0.0.1 avec un jeton aléatoire.
+ * L'éditeur est connecté à l'Extension Host Node.js (serveur VSCodium) lancé en sidecar par Rust,
+ * sur 127.0.0.1 avec un jeton aléatoire. Le dossier ouvert est servi par ce serveur
+ * (`vscode-remote://127.0.0.1:<port>/<chemin>`) : éditeur, explorateur et extensions voient les mêmes fichiers.
  */
 import "@codingame/monaco-vscode-theme-defaults-default-extension";
 import "@codingame/monaco-vscode-typescript-basics-default-extension";
@@ -13,25 +12,29 @@ import "@codingame/monaco-vscode-python-default-extension";
 import "@codingame/monaco-vscode-rust-default-extension";
 
 import { initialize } from "@codingame/monaco-vscode-api";
+import { getService, IWorkspaceTrustManagementService } from "@codingame/monaco-vscode-api/services";
 import getConfigurationServiceOverride, {
   updateUserConfiguration,
 } from "@codingame/monaco-vscode-configuration-service-override";
 import getEditorServiceOverride from "@codingame/monaco-vscode-editor-service-override";
+import getExtensionGalleryServiceOverride from "@codingame/monaco-vscode-extension-gallery-service-override";
 import getKeybindingsServiceOverride from "@codingame/monaco-vscode-keybindings-service-override";
 import getLanguagesServiceOverride from "@codingame/monaco-vscode-languages-service-override";
 import getModelServiceOverride from "@codingame/monaco-vscode-model-service-override";
+import getRemoteAgentServiceOverride from "@codingame/monaco-vscode-remote-agent-service-override";
 import getStorageServiceOverride from "@codingame/monaco-vscode-storage-service-override";
 import getTextMateServiceOverride from "@codingame/monaco-vscode-textmate-service-override";
 import getThemeServiceOverride from "@codingame/monaco-vscode-theme-service-override";
+import getWorkspaceTrustServiceOverride from "@codingame/monaco-vscode-workspace-trust-service-override";
 import * as monaco from "monaco-editor";
-import { ipc, type ExtHostInfo } from "../ipc";
 
-export type { ExtHostInfo };
+import { openEditorFromService } from "./bridge";
 
-export type SetupResult = {
-  mode: "local" | "remote";
-  remote?: ExtHostInfo;
-  error?: string;
+export type EditorSession = {
+  /** `127.0.0.1:<port>` */
+  authority: string;
+  /** Racine du dossier ouvert, servie par l'Extension Host. */
+  root: monaco.Uri;
 };
 
 type WorkerLoader = () => Worker;
@@ -56,46 +59,33 @@ window.MonacoEnvironment = {
   },
 };
 
-async function resolveExtHost(): Promise<ExtHostInfo | undefined> {
-  // Développement hors Tauri : ?extHostPort=…&extHostToken=…&workspace=…
-  if (import.meta.env.DEV) {
-    const q = new URLSearchParams(location.search);
-    const port = Number(q.get("extHostPort"));
-    const token = q.get("extHostToken");
-    const workspace = q.get("workspace");
-    if (port && token && workspace) return { port, token, workspace };
-  }
-  try {
-    return await ipc.extHostInfo();
-  } catch {
-    return undefined; // hors Tauri (navigateur) ou sidecar absent
-  }
-}
+type SetupOptions = {
+  port: number;
+  token: string;
+  /** Chemin d'URI du dossier (`/E:/dossier`). */
+  workspacePath: string;
+  /** Confiance accordée au dossier (base Design Code), appliquée au service VS Code. */
+  trusted: boolean;
+};
 
-let setupPromise: Promise<SetupResult> | undefined;
+let setupPromise: Promise<EditorSession> | undefined;
 
-export function setupServices(): Promise<SetupResult> {
-  setupPromise ??= doSetup();
+/** Initialise les services une seule fois par chargement de page (changer de dossier recharge la page). */
+export function setupEditor(options: SetupOptions): Promise<EditorSession> {
+  setupPromise ??= doSetup(options);
   return setupPromise;
 }
 
-async function doSetup(): Promise<SetupResult> {
-  const remote = await resolveExtHost();
-  const remoteAuthority = remote ? `127.0.0.1:${remote.port}` : undefined;
-
-  // Chargé uniquement en mode distant : le module enregistre des contributions dès son import.
-  const remoteOverride = remote
-    ? (await import("@codingame/monaco-vscode-remote-agent-service-override")).default({
-        scanRemoteExtensions: true,
-      })
-    : {};
+async function doSetup({ port, token, workspacePath, trusted }: SetupOptions): Promise<EditorSession> {
+  const authority = `127.0.0.1:${port}`;
+  const root = monaco.Uri.from({ scheme: "vscode-remote", authority, path: workspacePath });
 
   await initialize(
     {
       ...getConfigurationServiceOverride(),
-      // Rend les éditeurs visibles aux extensions (window.visibleTextEditors, décorations…).
-      // Ouverture d'un autre fichier demandée par une extension : non gérée dans le prototype.
-      ...getEditorServiceOverride(async () => undefined),
+      // Rend les éditeurs visibles aux extensions ; une ouverture demandée par VS Code
+      // (aller à la définition, lien de diagnostic…) est confiée aux onglets de Design Code.
+      ...getEditorServiceOverride(openEditorFromService),
       ...getKeybindingsServiceOverride(),
       ...getLanguagesServiceOverride(),
       ...getModelServiceOverride(),
@@ -103,29 +93,33 @@ async function doSetup(): Promise<SetupResult> {
       ...getStorageServiceOverride(),
       ...getTextMateServiceOverride(),
       ...getThemeServiceOverride(),
-      ...remoteOverride,
+      // Mode restreint de VS Code : extensions non compatibles désactivées si le dossier n'est pas approuvé
+      ...getWorkspaceTrustServiceOverride(),
+      // Gestion des extensions : apporte le service qui les désactive en mode restreint.
+      // Aucun registre n'est configuré ici (galerie Open VSX : étape M4).
+      ...getExtensionGalleryServiceOverride({ webOnly: false }),
+      ...getRemoteAgentServiceOverride({ scanRemoteExtensions: true }),
     },
     undefined,
-    remote
-      ? {
-          remoteAuthority,
-          connectionToken: remote.token,
-          workspaceProvider: {
-            trusted: true,
-            async open() {
-              return false;
-            },
-            workspace: {
-              folderUri: monaco.Uri.from({
-                scheme: "vscode-remote",
-                authority: remoteAuthority,
-                path: remote.workspace,
-              }),
-            },
-          },
-        }
-      : undefined,
+    {
+      remoteAuthority: authority,
+      connectionToken: token,
+      // Sans cette option, VS Code (version web) considère tout dossier comme approuvé.
+      enableWorkspaceTrust: true,
+      workspaceProvider: {
+        trusted,
+        async open() {
+          return false;
+        },
+        workspace: { folderUri: root },
+      },
+    },
   );
+
+  // La confiance est décidée par Design Code (base SQLite) et imposée au service VS Code.
+  const trust = await getService(IWorkspaceTrustManagementService);
+  await trust.workspaceTrustInitialized;
+  if (trust.isWorkspaceTrusted() !== trusted) await trust.setWorkspaceTrust(trusted);
 
   await updateUserConfiguration(
     JSON.stringify({
@@ -133,10 +127,13 @@ async function doSetup(): Promise<SetupResult> {
       "editor.fontFamily": "Geist Mono, Cascadia Code, Consolas, monospace",
       "editor.fontSize": 14,
       "editor.minimap.enabled": false,
+      // La confiance est demandée par l'interface de Design Code, pas par VS Code.
+      "security.workspace.trust.startupPrompt": "never",
+      "security.workspace.trust.emptyWindow": false,
     }),
   );
 
   if (import.meta.env.DEV) Object.assign(window, { __dcConfig: updateUserConfiguration });
 
-  return remote ? { mode: "remote", remote } : { mode: "local" };
+  return { authority, root };
 }

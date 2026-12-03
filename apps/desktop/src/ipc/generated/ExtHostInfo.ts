@@ -5,6 +5,6 @@
  */
 export type ExtHostInfo = { port: number, token: string, 
 /**
- * Chemin du dossier de travail au format URI (`/E:/dossier` sous Windows).
+ * Dossier ouvert au format chemin d'URI (`/E:/dossier` sous Windows), absent si aucun.
  */
-workspace: string, };
+workspace: string | null, };

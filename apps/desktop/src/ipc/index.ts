@@ -21,7 +21,16 @@ export function isIpcError(e: unknown): e is IpcError {
 export const ipc = {
   extHostInfo: () => invoke<ExtHostInfo>("ext_host_info"),
   workspaceCurrent: () => invoke<Workspace | null>("workspace_current"),
+  workspaceOpen: (path: string) => invoke<Workspace>("workspace_open", { path }),
+  workspaceClose: () => invoke<void>("workspace_close"),
   workspaceRecent: (limit = 20) => invoke<Workspace[]>("workspace_recent", { limit }),
   workspaceSetTrust: (id: string, trusted: boolean) =>
     invoke<Workspace>("workspace_set_trust", { id, trusted }),
 };
+
+/** Message lisible d'une erreur quelconque (commande Rust, exception JS…). */
+export function errorMessage(e: unknown): string {
+  if (isIpcError(e)) return e.message;
+  if (e instanceof Error) return e.message;
+  return String(e);
+}
