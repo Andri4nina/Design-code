@@ -14,7 +14,7 @@ type ExtRow = {
 const SAMPLE_FILES = {
   "main.py": 'def greet(name: str) -> str:\n    return f"Bonjour {name}"\n\nprint(greet("Design Code"))\n',
   "index.ts": 'export function sum(a: number, b: number): number {\n  return a + b;\n}\n\nconsole.log(sum(2, 3));\n',
-  "config.yaml": "name: design-code\nfeatures:\n  - preview\n   - erreur-indentation\n",
+  "config.yaml": "name: design-code\nfeatures:\n  - preview\nname: cle-en-double\n",
   "main.rs": 'fn main() {\n    let name = "Design Code";\n    println!("Bonjour {name}");\n}\n',
 } as const;
 type SampleName = keyof typeof SAMPLE_FILES;
@@ -37,6 +37,7 @@ export default function App() {
         editorRef.current ??= monaco.editor.create(container.current, {
           automaticLayout: true,
         });
+        if (import.meta.env.DEV) Object.assign(window, { __dc: { monaco, editor: editorRef.current } });
         const ext = await getService(IExtensionService);
         const refresh = () => {
           const status = ext.getExtensionsStatus();

@@ -47,7 +47,7 @@
 On **réutilise** plutôt que réécrire :
 - Monaco (éditeur) ;
 - les services VS Code empaquetés par `@codingame/monaco-vscode-api` (thèmes, grammaires TextMate, snippets, configuration, keybindings, extension host) — paquet actif en 2026 (v30.x) ;
-- le protocole d'extension host de VS Code (MIT) via le serveur `@codingame/monaco-vscode-server`.
+- le protocole d'extension host de VS Code via le **serveur REH de VSCodium** (MIT) — le serveur VS Code de Microsoft est sous licence restreinte.
 
 **Plan B** si le prototype d'extension host échoue (§2.5) : intégrer le *plugin host* de Theia (`@theia/plugin-ext`) en sidecar. Plus de travail d'adaptation, mais compatibilité déjà éprouvée.
 
@@ -96,6 +96,8 @@ Avant de figer l'architecture : Tauri + React + Monaco (monaco-vscode-api) + ext
 3. une extension UI simple (ex. *Error Lens* ou *Todo Tree*).
 
 Critère de succès : les trois fonctionnent sur Windows **et** Linux (WebKitGTK, voir §3.3). Sinon → plan B (Theia plugin host).
+
+> **Résultat (3 décembre 2026)** : ✅ réussi sur Windows avec le serveur REH de VSCodium — voir [prototype-extension-host.md](prototype-extension-host.md). Linux et macOS restent à valider.
 
 ---
 

@@ -16,9 +16,11 @@ import { initialize } from "@codingame/monaco-vscode-api";
 import getConfigurationServiceOverride, {
   updateUserConfiguration,
 } from "@codingame/monaco-vscode-configuration-service-override";
+import getEditorServiceOverride from "@codingame/monaco-vscode-editor-service-override";
 import getKeybindingsServiceOverride from "@codingame/monaco-vscode-keybindings-service-override";
 import getLanguagesServiceOverride from "@codingame/monaco-vscode-languages-service-override";
 import getModelServiceOverride from "@codingame/monaco-vscode-model-service-override";
+import getStorageServiceOverride from "@codingame/monaco-vscode-storage-service-override";
 import getTextMateServiceOverride from "@codingame/monaco-vscode-textmate-service-override";
 import getThemeServiceOverride from "@codingame/monaco-vscode-theme-service-override";
 import * as monaco from "monaco-editor";
@@ -51,13 +53,22 @@ const workerLoaders: Record<string, WorkerLoader> = {
 
 window.MonacoEnvironment = {
   getWorker(_moduleId, label) {
-    const loader = workerLoaders[label];
-    if (!loader) throw new Error(`Worker inconnu : ${label}`);
+    // Le worker d'édition porte des libellés différents selon les versions/contextes
+    // (« TextEditorWorker », « editorWorkerService ») : c'est le worker par défaut.
+    const loader = workerLoaders[label] ?? workerLoaders.TextEditorWorker;
     return loader();
   },
 };
 
 async function resolveExtHost(): Promise<ExtHostInfo | undefined> {
+  // Développement hors Tauri : ?extHostPort=…&extHostToken=…&workspace=…
+  if (import.meta.env.DEV) {
+    const q = new URLSearchParams(location.search);
+    const port = Number(q.get("extHostPort"));
+    const token = q.get("extHostToken");
+    const workspace = q.get("workspace");
+    if (port && token && workspace) return { port, token, workspace };
+  }
   try {
     return await invoke<ExtHostInfo>("ext_host_info");
   } catch {
@@ -86,9 +97,14 @@ async function doSetup(): Promise<SetupResult> {
   await initialize(
     {
       ...getConfigurationServiceOverride(),
+      // Rend les éditeurs visibles aux extensions (window.visibleTextEditors, décorations…).
+      // Ouverture d'un autre fichier demandée par une extension : non gérée dans le prototype.
+      ...getEditorServiceOverride(async () => undefined),
       ...getKeybindingsServiceOverride(),
       ...getLanguagesServiceOverride(),
       ...getModelServiceOverride(),
+      // État des extensions (globalState/workspaceState), persisté dans IndexedDB du WebView
+      ...getStorageServiceOverride(),
       ...getTextMateServiceOverride(),
       ...getThemeServiceOverride(),
       ...remoteOverride,
@@ -123,6 +139,8 @@ async function doSetup(): Promise<SetupResult> {
       "editor.minimap.enabled": false,
     }),
   );
+
+  if (import.meta.env.DEV) Object.assign(window, { __dcConfig: updateUserConfiguration });
 
   return remote ? { mode: "remote", remote } : { mode: "local" };
 }

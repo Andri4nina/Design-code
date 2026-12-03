@@ -8,11 +8,13 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "ext-host:fetch": "node scripts/fetch-ext-host.mjs"
+    "ext-host:fetch": "node scripts/fetch-ext-host.mjs",
+    "tauri:debug": "tauri dev --config src-tauri/tauri.debug.conf.json"
   },
   "dependencies": {
     "@codingame/monaco-vscode-api": "38.0.0",
     "@codingame/monaco-vscode-configuration-service-override": "38.0.0",
+    "@codingame/monaco-vscode-editor-service-override": "38.0.0",
     "@codingame/monaco-vscode-json-default-extension": "38.0.0",
     "@codingame/monaco-vscode-keybindings-service-override": "38.0.0",
     "@codingame/monaco-vscode-languages-service-override": "38.0.0",
@@ -20,6 +22,7 @@
     "@codingame/monaco-vscode-python-default-extension": "38.0.0",
     "@codingame/monaco-vscode-remote-agent-service-override": "38.0.0",
     "@codingame/monaco-vscode-rust-default-extension": "38.0.0",
+    "@codingame/monaco-vscode-storage-service-override": "38.0.0",
     "@codingame/monaco-vscode-textmate-service-override": "38.0.0",
     "@codingame/monaco-vscode-theme-defaults-default-extension": "38.0.0",
     "@codingame/monaco-vscode-theme-service-override": "38.0.0",

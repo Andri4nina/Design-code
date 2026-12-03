@@ -7,13 +7,13 @@
 ```
 apps/
   website/   Site officiel (Next.js + Tailwind CSS), hébergé sur Vercel
+  desktop/   Application Design Code (Tauri 2 + Rust + React + Monaco) — prototype
 ```
-
-L'application desktop (Rust + Tauri 2 + React) sera ajoutée dans `apps/` après la phase d'étude technique.
 
 ## Documentation
 
 - [Phase 1 — Étude technique](docs/phase-1-etude-technique.md)
+- [Prototype Extension Host](docs/prototype-extension-host.md)
 
 ## Site officiel
 

@@ -9,7 +9,7 @@
  */
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,7 +58,9 @@ const archivePath = join(tmp, asset);
 writeFileSync(archivePath, archive);
 const extractDir = join(tmp, "x");
 mkdirSync(extractDir);
-execFileSync("tar", ["-xzf", archivePath, "-C", extractDir], { stdio: "inherit" });
+// Sous Windows, utiliser le tar.exe du système (le tar GNU de Git Bash lit « C: » comme un hôte distant)
+const tarBin = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+execFileSync(tarBin, ["-xzf", archivePath, "-C", extractDir], { stdio: "inherit" });
 
 // L'archive peut contenir un dossier racine unique
 let serverRoot = extractDir;
@@ -67,7 +69,7 @@ if (entries.length === 1 && !existsSync(join(extractDir, "product.json"))) serve
 
 rmSync(target, { recursive: true, force: true });
 mkdirSync(dirname(target), { recursive: true });
-renameSync(serverRoot, target);
+cpSync(serverRoot, target, { recursive: true }); // copie : le dossier temporaire peut être sur un autre disque
 rmSync(tmp, { recursive: true, force: true });
 
 const productPath = join(target, "product.json");
