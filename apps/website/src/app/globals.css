@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+/* Design tokens Tailwind uniquement — aucun CSS pur dans le projet. */
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@theme {
+  --color-ink-950: #07080a;
+  --color-ink-900: #0d0f12;
+  --color-ink-800: #15181d;
+  --color-ink-700: #22262d;
+  --color-ink-500: #5b6270;
+  --color-ink-300: #a3aab7;
+  --color-ink-100: #e8ebf0;
+
+  --color-signal-300: #b8f5d0;
+  --color-signal-400: #6ef0a5;
+  --color-signal-500: #2fd97c;
+
+  --color-flare-400: #ff8a5c;
+}

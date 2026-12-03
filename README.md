@@ -1,0 +1,50 @@
+# DESIGN CODE
+
+**Code beyond boundaries.** — Environnement de développement nouvelle génération réunissant code, design visuel, preview interactif, IA, gestion de tâches, qualité du code, tests et CI/CD.
+
+## Structure
+
+```
+apps/
+  website/   Site officiel (Next.js + Tailwind CSS), hébergé sur Vercel
+```
+
+L'application desktop (Rust + Tauri 2 + React) sera ajoutée dans `apps/` après la phase d'étude technique.
+
+## Site officiel
+
+```powershell
+cd apps/website; npm install; npm run dev
+```
+
+### Déploiement Vercel
+
+1. Importer le dépôt dans Vercel.
+2. **Root Directory** : `apps/website` (le framework Next.js est détecté, la config est dans `apps/website/vercel.ts`).
+3. **Production Branch** : `main`. Toutes les autres branches (`stage/dev`, `stage/test`, `feat/*`, `fix/*`) produisent des previews.
+4. Variables d'environnement (Production) — voir `apps/website/.env.example` :
+   - `NEXT_PUBLIC_SITE_URL` : URL publique finale, ex. `https://designcode.dev`.
+   - `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` : optionnel, code de la balise meta Google.
+
+### SEO
+
+| Élément | Fichier |
+| --- | --- |
+| Metadata (title, description, canonical, Open Graph, Twitter, robots) | `src/app/layout.tsx` |
+| Sitemap → `/sitemap.xml` | `src/app/sitemap.ts` (pages listées dans `src/lib/site.ts`) |
+| Robots → `/robots.txt` | `src/app/robots.ts` |
+| Image Open Graph | `src/app/opengraph-image.tsx` |
+| Manifest | `src/app/manifest.ts` |
+| Données structurées JSON-LD | `src/app/page.tsx` |
+
+**Google Search Console** : déposer le fichier `googleXXXXXXXX.html` fourni par Google dans `apps/website/public/` — il sera servi à la racine du site.
+
+**Ajouter une page** : créer la route dans `src/app/` puis l'ajouter à `publicRoutes` dans `src/lib/site.ts` pour qu'elle apparaisse dans le sitemap.
+
+## Contribuer
+
+Voir [CONTRIBUTING.md](CONTRIBUTING.md) (branches, conventions, Tailwind uniquement).
+
+## Licence
+
+MIT
