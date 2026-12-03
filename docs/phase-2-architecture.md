@@ -102,7 +102,7 @@ crates/
 | Fichiers | service de fichiers du REH (`vscode-remote`) | ✅ M2 — explorateur et onglets |
 | Terminal (pty du REH) | `terminal` | ✅ M3 — panneau bas, plusieurs terminaux |
 | Recherche (ripgrep du REH) | `search` | ✅ M3 — panneau Recherche, Ctrl+P |
-| Gestion des extensions + galerie Open VSX | `extension-gallery` (activation, mode restreint ✅ M2) ; galerie Open VSX | M4 |
+| Gestion des extensions + galerie Open VSX | `extension-gallery` (activation, mode restreint ✅ M2) ; galerie Open VSX | ✅ M4 — panneau Extensions |
 
 Les paquets `views` / `workbench` (qui rendent l'interface de VS Code) **ne sont pas utilisés** : le shell est le nôtre ([ADR 0001](adr/0001-base-tauri-react-monaco-vscode-api.md)). Les vues contribuées par les extensions (arbres, webviews) devront être rendues par le shell — **risque** à mesurer en Phase 3.
 
@@ -267,9 +267,9 @@ La confiance est demandée à la première ouverture, stockée dans `workspace.t
 ## 7. Extensions
 
 - **Registre** : Open VSX (`https://open-vsx.org`) configurable ; jamais le Visual Studio Marketplace ([ADR 0003](adr/0003-open-vsx.md)).
-- Installation par l'interface (galerie) et depuis un `.vsix`, avec avertissement de licence.
+- Installation par l'interface (galerie) et depuis un `.vsix`, avec avertissement de licence ✅ (M4).
 - Extensions installées dans `<app_data>/ext-host/extensions` (aujourd'hui `src-tauri/ext-host/user-extensions` dans le prototype).
-- Page de compatibilité par extension : `engines.vscode` comparé à la version d'API supportée (1.142), erreurs d'activation remontées par `IExtensionService` ✅ (déjà affichées dans le prototype).
+- Page de compatibilité par extension : `engines.vscode` comparé à la version d'API supportée (1.142), erreurs d'activation remontées par `IExtensionService` ✅ (M4 : `features/extensions/compat.ts`).
 - **Alignement des versions** : client monaco-vscode-api et serveur REH doivent viser le même commit VS Code. Le prototype tolère un écart (1.142 / 1.143) en réécrivant `product.json`. Cible : **compiler le REH VSCodium à la version exacte** du client en CI ([ADR 0002](adr/0002-extension-host-reh-vscodium.md)).
 
 ---
@@ -313,7 +313,7 @@ Ordre conçu pour que chaque étape soit utilisable seule et taguée `v0.x.0-dev
 | M1 ✅ | **Socle** | workspace Cargo + `dc-core`, `ts-rs`, gestion d'erreurs, SQLite + migrations, CI lint/tests | 0.3.0 |
 | M2 ✅ | **Ouvrir un dossier** | sélecteur de dossier, récents, confiance, explorateur (`files`), onglets, `openEditor` | 0.4.0 |
 | M3 ✅ | **Terminal + recherche** | `terminal` et `search` via le REH, panneau bas, palette de commandes | 0.5.0 |
-| M4 | **Extensions** | galerie Open VSX, installation/désinstallation, `.vsix`, page de compatibilité | 0.6.0 |
+| M4 ✅ | **Extensions** | galerie Open VSX, installation/désinstallation, `.vsix`, page de compatibilité | 0.6.0 |
 | M5 | **Tâches** | tableau Kanban, liens fichiers/branches, Start Task (branche `feat/…`) | 0.7.0 |
 | M6 | **Preview web** | détection Vite/Next, lancement, panneau, logs | 0.8.0 |
 | M7 | **Distribution Windows** | REH en ressource, installeur NSIS non signé, mise à jour signée (clé updater) | 0.9.0 |
@@ -347,6 +347,16 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - **Recherche** : `ISearchService.textSearch` (ripgrep côté Extension Host), `.gitignore` respecté, `node_modules` et `.git` exclus, 2 000 résultats au plus.
 - **Palette** (filtrée en 0.5.1) : seulement les commandes de Design Code, les actions de l'éditeur actif et les commandes déclarées par les extensions (conditions `when` de `menus.commandPalette` respectées). Les commandes internes de VS Code qui supposent son interface (ex. « Customize Layout… ») et celles du débogueur et de « Reference Search View » (pas d'interface de débogage ni de vues) ne sont plus proposées. Une commande d'extension peut encore supposer une vue : à surveiller.
 - Raccourcis globaux interceptés avant l'éditeur et le terminal : Ctrl+Maj+P / F1, Ctrl+P, Ctrl+Maj+F, Ctrl+Maj+E, Ctrl+`.
+
+## 11 quater. Constats de M4 (3 décembre 2026)
+
+![Panneau Extensions : recherche Open VSX](images/m4-extensions.png)
+
+- **Galerie** : Open VSX est déclaré côté client (`productConfiguration.extensionsGallery`) ; le serveur VSCodium, qui télécharge et installe, a déjà Open VSX dans son `product.json`. `installFromGallery` et `uninstall` passent par `IWorkbenchExtensionManagementService` (serveur distant uniquement : pas de serveur local ni d'hôte web utilisé). Vérifié : recherche « indent rainbow » (291 résultats), installation en ~4 s, extension active sans rechargement.
+- **Désinstallation** : l'extension est retirée de la liste mais reste chargée dans l'Extension Host jusqu'au rechargement ; le panneau l'indique et propose « Recharger ».
+- **`.vsix`** : le serveur tourne sur la même machine, le fichier choisi est donc passé tel quel (`vscode-remote://127.0.0.1:<port>/C:/…/x.vsix`). Avertissement de provenance et de licence avant installation. Vérifié avec un `.vsix` local (`source = vsix`). Le sélecteur de fichier natif lui-même n'a pas été piloté.
+- **Compatibilité** (manifeste seul) : incompatible si `engines.vscode` n'accepte pas 1.142 ou si l'extension ne peut tourner que dans l'interface (`extensionKind` sans `workspace`, ou `browser` sans `main`) ; partielle si elle contribue des vues, panneaux, éditeurs personnalisés, notebooks, débogueurs ou guides. Les webviews créées par code ne sont pas détectables sans exécution.
+- **Mode restreint** : l'état vient du service d'activation de VS Code (`DisabledByTrustRequirement`). Vérifié dans un dossier non approuvé : Error Lens et indent-rainbow « mode restreint », thème et YAML actifs.
 
 ## 12. Questions encore ouvertes
 

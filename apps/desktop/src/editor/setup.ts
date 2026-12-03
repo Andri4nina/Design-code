@@ -62,6 +62,19 @@ window.MonacoEnvironment = {
   },
 };
 
+/** Open VSX (Eclipse Foundation), tel que configuré dans le `product.json` de VSCodium. */
+const OPEN_VSX = {
+  serviceUrl: "https://open-vsx.org/vscode/gallery",
+  itemUrl: "https://open-vsx.org/vscode/item",
+  latestUrlTemplate: "https://open-vsx.org/vscode/gallery/{publisher}/{name}/latest",
+  extensionUrlTemplate: "https://open-vsx.org/vscode/gallery/{publisher}/{name}/latest",
+  resourceUrlTemplate: "https://open-vsx.org/vscode/unpkg/{publisher}/{name}/{version}/{path}",
+  nlsBaseUrl: "",
+  // Liste d'extensions signalées (malveillantes, obsolètes) maintenue par la fondation Eclipse
+  controlUrl:
+    "https://raw.githubusercontent.com/EclipseFdn/publish-extensions/refs/heads/master/extension-control/extensions.json",
+};
+
 type SetupOptions = {
   port: number;
   token: string;
@@ -98,8 +111,8 @@ async function doSetup({ port, token, workspacePath, trusted }: SetupOptions): P
       ...getThemeServiceOverride(),
       // Mode restreint de VS Code : extensions non compatibles désactivées si le dossier n'est pas approuvé
       ...getWorkspaceTrustServiceOverride(),
-      // Gestion des extensions : apporte le service qui les désactive en mode restreint.
-      // Aucun registre n'est configuré ici (galerie Open VSX : étape M4).
+      // Gestion des extensions (galerie Open VSX, installation, activation) : apporte aussi
+      // le service qui les désactive en mode restreint.
       ...getExtensionGalleryServiceOverride({ webOnly: false }),
       ...getRemoteAgentServiceOverride({ scanRemoteExtensions: true }),
       // Terminal : le pty tourne dans le serveur REH (backend distant enregistré par le service).
@@ -115,6 +128,11 @@ async function doSetup({ port, token, workspacePath, trusted }: SetupOptions): P
       connectionToken: token,
       // Sans cette option, VS Code (version web) considère tout dossier comme approuvé.
       enableWorkspaceTrust: true,
+      // Registre d'extensions : Open VSX, jamais le Visual Studio Marketplace (ADR 0003).
+      // Même configuration que le serveur VSCodium, qui télécharge et installe les extensions.
+      productConfiguration: {
+        extensionsGallery: OPEN_VSX,
+      },
       workspaceProvider: {
         trusted,
         async open() {

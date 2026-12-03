@@ -184,7 +184,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
                 <button
                   type="button"
                   onClick={() => run(() => setTrust(workspace.id, false))}
-                  className="ml-auto text-[11px] text-ink-500 hover:text-ink-300"
+                  className="ml-auto text-[11px] whitespace-nowrap text-ink-500 hover:text-ink-300"
                   title="Repasser ce dossier en mode restreint"
                 >
                   retirer la confiance
@@ -205,7 +205,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
               <TerminalPanel root={session.root} visible={terminalOpen} onError={onError} />
             </div>
           </div>
-          <ExtensionsPanel />
+          <ExtensionsPanel authority={session.authority} trusted={workspace.trusted} />
         </div>
       ) : (
         <div className="flex flex-1 items-center justify-center text-sm text-ink-500">
