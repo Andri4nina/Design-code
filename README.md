@@ -18,7 +18,7 @@ apps/
 ## Site officiel
 
 ```powershell
-cd apps/website; npm install; npm run dev
+cd apps/website; bun install; bun run dev
 ```
 
 ### Déploiement Vercel

@@ -319,7 +319,7 @@ L'extension **SonarQube for IDE** (ex-SonarLint) en « connected mode » pourrai
 ## 15. Questions ouvertes (à trancher par le porteur du projet)
 
 1. **Plateforme prioritaire** pour le MVP : Windows seul d'abord, ou les trois dès le départ ?
-2. **Gestionnaire de paquets** du monorepo : npm (actuel) ou bun (installé sur la machine) ?
+2. **Gestionnaire de paquets** du monorepo : **bun** (décidé le 3 décembre 2026).
 3. **Signature** : budget prévu pour Apple Developer / certificat Windows, ou builds non signés au départ ?
 4. **Fournisseurs IA** par défaut : modèles locaux (Ollama) en premier, ou fournisseurs cloud avec clé utilisateur ?
 

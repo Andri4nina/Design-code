@@ -4,7 +4,7 @@
  * vérifie sa somme SHA-256, l'extrait dans src-tauri/ext-host, l'aligne sur la version
  * de VS Code embarquée par monaco-vscode-api, puis installe les extensions de test depuis Open VSX.
  *
- * Usage : npm run ext-host:fetch
+ * Usage : bun run ext-host:fetch
  * On n'utilise PAS le serveur VS Code de Microsoft : sa licence le réserve aux produits Microsoft.
  */
 import { createHash } from "node:crypto";

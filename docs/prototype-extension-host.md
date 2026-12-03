@@ -63,15 +63,15 @@ WebView React ── monaco-vscode-api v38 ──────┘  + /vscode-remo
 ## Lancer le prototype
 
 ```powershell
-cd apps/desktop; npm install
+cd apps/desktop; bun install
 ```
 
 ```powershell
-npm run ext-host:fetch
+bun run ext-host:fetch
 ```
 
 ```powershell
-npm run tauri dev
+bun run tauri dev
 ```
 
-Sans `ext-host:fetch`, l'application démarre en **mode local** (éditeur et thèmes, sans extensions Node). `npm run tauri:debug` active en plus le débogage distant du WebView (port 9223).
+Sans `ext-host:fetch`, l'application démarre en **mode local** (éditeur et thèmes, sans extensions Node). `bun run tauri:debug` active en plus le débogage distant du WebView (port 9223).

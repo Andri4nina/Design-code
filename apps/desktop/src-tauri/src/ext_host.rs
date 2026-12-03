@@ -161,7 +161,7 @@ fn spawn(data_dir: PathBuf) -> Result<(Child, ExtHostInfo, JobGuard), String> {
     let main = dir.join("out").join("server-main.js");
     if !node.exists() || !main.exists() {
         return Err(format!(
-            "serveur introuvable dans {} — lancer `npm run ext-host:fetch`",
+            "serveur introuvable dans {} — lancer `bun run ext-host:fetch`",
             dir.display()
         ));
     }
