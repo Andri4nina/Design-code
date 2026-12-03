@@ -2,13 +2,23 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type * as monaco from "monaco-editor";
 
 import { closeFolder, openFolderDialog, setTrust } from "../app/actions";
+import { quickOpen, showCommands } from "../editor/commands";
 import { setupEditor, type EditorSession } from "../editor/setup";
-import { TabsController } from "../editor/tabs";
+import { TabsController, type OpenOptions } from "../editor/tabs";
 import { EditorArea } from "../features/editor/EditorArea";
 import { Explorer } from "../features/explorer/Explorer";
 import { ExtensionsPanel } from "../features/extensions/ExtensionsPanel";
+import { SearchPanel } from "../features/search/SearchPanel";
+import { TerminalPanel } from "../features/terminal/TerminalPanel";
 import { errorMessage, type ExtHostInfo, type Workspace } from "../ipc";
 import { Button, Logo, Tag } from "./ui";
+
+type SideView = "explorer" | "search";
+
+/** Raccourcis globaux, interceptés avant l'éditeur et le terminal. */
+type Shortcut = { match: (e: KeyboardEvent) => boolean; run: () => void };
+
+const ctrl = (e: KeyboardEvent) => e.ctrlKey || e.metaKey;
 
 /** Interface principale d'un dossier ouvert. */
 export function Workbench({ workspace, extHost }: { workspace: Workspace; extHost: ExtHostInfo & { workspace: string } }) {
@@ -16,6 +26,9 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
   const [error, setError] = useState<string | null>(null);
   const [tabs] = useState(() => new TabsController());
   const { active } = useSyncExternalStore(tabs.subscribe, tabs.getSnapshot);
+  const [side, setSide] = useState<SideView>("explorer");
+  const [searchFocus, setSearchFocus] = useState(0);
+  const [terminalOpen, setTerminalOpen] = useState(false);
 
   useEffect(() => {
     setupEditor({
@@ -29,8 +42,52 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
   }, [extHost, workspace.trusted]);
 
   const onError = useCallback((message: string) => setError(message), []);
-  const run = (action: () => Promise<unknown>) => void action().catch((e: unknown) => setError(errorMessage(e)));
-  const openFile = (uri: monaco.Uri) => run(() => tabs.open(uri));
+  const run = useCallback(
+    (action: () => Promise<unknown>) => void action().catch((e: unknown) => setError(errorMessage(e))),
+    [],
+  );
+  const openFile = (uri: monaco.Uri, options?: OpenOptions) => run(() => tabs.open(uri, options));
+
+  useEffect(() => {
+    if (!session) return;
+    const shortcuts: Shortcut[] = [
+      { match: (e) => (ctrl(e) && e.shiftKey && e.code === "KeyP") || e.key === "F1", run: () => run(showCommands) },
+      { match: (e) => ctrl(e) && !e.shiftKey && e.code === "KeyP", run: () => run(quickOpen) },
+      {
+        match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyF",
+        run: () => {
+          setSide("search");
+          setSearchFocus((n) => n + 1);
+        },
+      },
+      { match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyE", run: () => setSide("explorer") },
+      { match: (e) => ctrl(e) && e.code === "Backquote", run: () => setTerminalOpen((o) => !o) },
+    ];
+    const onKey = (e: KeyboardEvent) => {
+      const s = shortcuts.find((sc) => sc.match(e));
+      if (!s) return;
+      e.preventDefault();
+      e.stopPropagation();
+      s.run();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [session, run]);
+
+  const sideTab = (view: SideView, label: string, hint: string) => (
+    <button
+      type="button"
+      title={hint}
+      aria-pressed={side === view}
+      onClick={() => {
+        setSide(view);
+        if (view === "search") setSearchFocus((n) => n + 1);
+      }}
+      className={`font-mono text-[11px] tracking-[0.2em] ${side === view ? "text-ink-100" : "text-ink-500 hover:text-ink-300"}`}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <div className="flex h-screen flex-col bg-ink-950 text-ink-100">
@@ -49,6 +106,16 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
             </Tag>
           ) : (
             !error && <Tag tone="info">connexion…</Tag>
+          )}
+          {session && (
+            <>
+              <Button onClick={() => run(showCommands)} title="Palette de commandes (Ctrl+Maj+P)">
+                Commandes
+              </Button>
+              <Button onClick={() => setTerminalOpen((o) => !o)} title="Afficher / masquer le terminal (Ctrl+`)">
+                Terminal
+              </Button>
+            </>
           )}
           <Button onClick={() => run(openFolderDialog)}>Ouvrir…</Button>
           <Button onClick={() => run(closeFolder)}>Fermer le dossier</Button>
@@ -79,23 +146,35 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
 
       {session ? (
         <div className="flex min-h-0 flex-1">
-          <section className="flex w-64 shrink-0 flex-col border-r border-ink-800">
-            <h2 className="flex items-center justify-between border-b border-ink-800 px-4 py-2.5 font-mono text-[11px] tracking-[0.2em] text-ink-500">
-              EXPLORATEUR
-              {workspace.trusted && (
+          <section className="flex w-72 shrink-0 flex-col border-r border-ink-800">
+            <div className="flex items-center gap-4 border-b border-ink-800 px-4 py-2.5">
+              {sideTab("explorer", "EXPLORATEUR", "Explorateur (Ctrl+Maj+E)")}
+              {sideTab("search", "RECHERCHE", "Rechercher dans les fichiers (Ctrl+Maj+F)")}
+              {side === "explorer" && workspace.trusted && (
                 <button
                   type="button"
                   onClick={() => run(() => setTrust(workspace.id, false))}
-                  className="tracking-normal text-ink-500 hover:text-ink-300"
+                  className="ml-auto text-[11px] text-ink-500 hover:text-ink-300"
                   title="Repasser ce dossier en mode restreint"
                 >
                   retirer la confiance
                 </button>
               )}
-            </h2>
-            <Explorer root={session.root} activeKey={active} onOpen={openFile} />
+            </div>
+            {/* Les deux vues restent montées : l'arborescence et la recherche gardent leur état. */}
+            <div className={side === "explorer" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <Explorer root={session.root} activeKey={active} onOpen={(uri) => openFile(uri)} />
+            </div>
+            <div className={side === "search" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <SearchPanel root={session.root} onOpen={openFile} focusSignal={searchFocus} />
+            </div>
           </section>
-          <EditorArea tabs={tabs} onError={onError} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <EditorArea tabs={tabs} onError={onError} />
+            <div className={terminalOpen ? "h-72 shrink-0 border-t border-ink-800" : "hidden"}>
+              <TerminalPanel root={session.root} visible={terminalOpen} onError={onError} />
+            </div>
+          </div>
           <ExtensionsPanel />
         </div>
       ) : (

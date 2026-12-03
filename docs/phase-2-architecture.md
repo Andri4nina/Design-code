@@ -100,8 +100,8 @@ crates/
 | Extensions Node | `remote-agent` | ✅ prototype |
 | Éditeurs (visibles par les extensions) | `editor` | ✅ M2 — `openEditor` ouvre un onglet Design Code |
 | Fichiers | service de fichiers du REH (`vscode-remote`) | ✅ M2 — explorateur et onglets |
-| Terminal (pty du REH) | `terminal` | à prototyper |
-| Recherche (ripgrep du REH) | `search` | à prototyper |
+| Terminal (pty du REH) | `terminal` | ✅ M3 — panneau bas, plusieurs terminaux |
+| Recherche (ripgrep du REH) | `search` | ✅ M3 — panneau Recherche, Ctrl+P |
 | Gestion des extensions + galerie Open VSX | `extension-gallery` (activation, mode restreint ✅ M2) ; galerie Open VSX | M4 |
 
 Les paquets `views` / `workbench` (qui rendent l'interface de VS Code) **ne sont pas utilisés** : le shell est le nôtre ([ADR 0001](adr/0001-base-tauri-react-monaco-vscode-api.md)). Les vues contribuées par les extensions (arbres, webviews) devront être rendues par le shell — **risque** à mesurer en Phase 3.
@@ -312,7 +312,7 @@ Ordre conçu pour que chaque étape soit utilisable seule et taguée `v0.x.0-dev
 | --- | --- | --- | --- |
 | M1 ✅ | **Socle** | workspace Cargo + `dc-core`, `ts-rs`, gestion d'erreurs, SQLite + migrations, CI lint/tests | 0.3.0 |
 | M2 ✅ | **Ouvrir un dossier** | sélecteur de dossier, récents, confiance, explorateur (`files`), onglets, `openEditor` | 0.4.0 |
-| M3 | **Terminal + recherche** | `terminal` et `search` via le REH, panneau bas, palette de commandes | 0.5.0 |
+| M3 ✅ | **Terminal + recherche** | `terminal` et `search` via le REH, panneau bas, palette de commandes | 0.5.0 |
 | M4 | **Extensions** | galerie Open VSX, installation/désinstallation, `.vsix`, page de compatibilité | 0.6.0 |
 | M5 | **Tâches** | tableau Kanban, liens fichiers/branches, Start Task (branche `feat/…`) | 0.7.0 |
 | M6 | **Preview web** | détection Vite/Next, lancement, panneau, logs | 0.8.0 |
@@ -340,6 +340,13 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - **Surveillance du disque** : la surveillance récursive ne remonte aucun événement via le serveur REH sous Windows ; l'explorateur surveille donc chaque dossier déplié (non récursif). À réexaminer avec la version exacte du REH.
 - **`ms-vscode.js-debug-companion`** n'est plus chargée : extension de type `ui`, elle exige un hôte d'extensions dans le WebView, que Design Code n'a pas.
 - **Changer de dossier recharge le WebView** : les services VS Code ne s'initialisent qu'une fois par page.
+
+## 11 ter. Constats de M3 (3 décembre 2026)
+
+- **Terminal** : le shell est lancé par le pty host du serveur REH (backend distant fourni par le service), dans le dossier ouvert ; l'affichage est le terminal de VS Code monté dans le panneau bas. Les shells s'arrêtent avec l'application (Job Object, vérifié).
+- **Recherche** : `ISearchService.textSearch` (ripgrep côté Extension Host), `.gitignore` respecté, `node_modules` et `.git` exclus, 2 000 résultats au plus.
+- **Palette** : c'est la palette de VS Code. Elle liste toutes les commandes enregistrées, y compris certaines qui supposent l'interface de VS Code (ex. « Customize Layout… ») et n'ont pas d'effet dans Design Code : **à filtrer** dans une étape ultérieure.
+- Raccourcis globaux interceptés avant l'éditeur et le terminal : Ctrl+Maj+P / F1, Ctrl+P, Ctrl+Maj+F, Ctrl+Maj+E, Ctrl+`.
 
 ## 12. Questions encore ouvertes
 

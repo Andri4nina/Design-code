@@ -1,7 +1,7 @@
 {
   "name": "design-code-desktop",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,9 +21,12 @@
     "@codingame/monaco-vscode-languages-service-override": "38.0.0",
     "@codingame/monaco-vscode-model-service-override": "38.0.0",
     "@codingame/monaco-vscode-python-default-extension": "38.0.0",
+    "@codingame/monaco-vscode-quickaccess-service-override": "38.0.0",
     "@codingame/monaco-vscode-remote-agent-service-override": "38.0.0",
     "@codingame/monaco-vscode-rust-default-extension": "38.0.0",
+    "@codingame/monaco-vscode-search-service-override": "38.0.0",
     "@codingame/monaco-vscode-storage-service-override": "38.0.0",
+    "@codingame/monaco-vscode-terminal-service-override": "38.0.0",
     "@codingame/monaco-vscode-textmate-service-override": "38.0.0",
     "@codingame/monaco-vscode-theme-defaults-default-extension": "38.0.0",
     "@codingame/monaco-vscode-theme-service-override": "38.0.0",

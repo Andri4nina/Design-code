@@ -22,7 +22,10 @@ import getKeybindingsServiceOverride from "@codingame/monaco-vscode-keybindings-
 import getLanguagesServiceOverride from "@codingame/monaco-vscode-languages-service-override";
 import getModelServiceOverride from "@codingame/monaco-vscode-model-service-override";
 import getRemoteAgentServiceOverride from "@codingame/monaco-vscode-remote-agent-service-override";
+import getQuickAccessServiceOverride from "@codingame/monaco-vscode-quickaccess-service-override";
+import getSearchServiceOverride from "@codingame/monaco-vscode-search-service-override";
 import getStorageServiceOverride from "@codingame/monaco-vscode-storage-service-override";
+import getTerminalServiceOverride from "@codingame/monaco-vscode-terminal-service-override";
 import getTextMateServiceOverride from "@codingame/monaco-vscode-textmate-service-override";
 import getThemeServiceOverride from "@codingame/monaco-vscode-theme-service-override";
 import getWorkspaceTrustServiceOverride from "@codingame/monaco-vscode-workspace-trust-service-override";
@@ -99,6 +102,12 @@ async function doSetup({ port, token, workspacePath, trusted }: SetupOptions): P
       // Aucun registre n'est configuré ici (galerie Open VSX : étape M4).
       ...getExtensionGalleryServiceOverride({ webOnly: false }),
       ...getRemoteAgentServiceOverride({ scanRemoteExtensions: true }),
+      // Terminal : le pty tourne dans le serveur REH (backend distant enregistré par le service).
+      ...getTerminalServiceOverride(),
+      // Recherche dans les fichiers (ripgrep, exécuté par l'Extension Host).
+      ...getSearchServiceOverride(),
+      // Palette de commandes (Ctrl+Maj+P) et ouverture rapide de fichiers (Ctrl+P).
+      ...getQuickAccessServiceOverride({ shouldUseGlobalPicker: () => true }),
     },
     undefined,
     {
@@ -127,6 +136,8 @@ async function doSetup({ port, token, workspacePath, trusted }: SetupOptions): P
       "editor.fontFamily": "Geist Mono, Cascadia Code, Consolas, monospace",
       "editor.fontSize": 14,
       "editor.minimap.enabled": false,
+      "terminal.integrated.fontFamily": "Geist Mono, Cascadia Code, Consolas, monospace",
+      "terminal.integrated.fontSize": 13,
       // La confiance est demandée par l'interface de Design Code, pas par VS Code.
       "security.workspace.trust.startupPrompt": "never",
       "security.workspace.trust.emptyWindow": false,
