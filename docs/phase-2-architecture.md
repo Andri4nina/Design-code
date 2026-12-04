@@ -145,6 +145,8 @@ Tailwind v4 uniquement ([ADR 0008](adr/0008-tailwind-uniquement.md)). Les jetons
 | | `workspace_set_trust` | `{id, trusted}` → `()` | confirmation utilisateur |
 | Détection | `project_detect` ✅ | — → `ProjectInfo` (framework, gestionnaire de paquets, commande `dev`) | — |
 | Aperçu | `preview_start` / `preview_stop` / `preview_attach` ✅ | `Channel<PreviewEvent>` → `PreviewStatus` | dossier approuvé (exécute les scripts) |
+| Tests | `tests_detect` ✅ | — → `TestTarget[]` (Vitest, Jest, bun test, cargo test) | — |
+| | `tests_run` / `tests_stop` / `tests_attach` ✅ | `{runner}` + `Channel<TestEvent>` → `TestStatusSnapshot` | dossier approuvé (exécute le code du projet) |
 | Fichiers | `fs_apply_edit` | `{workspaceId, edits: FileEdit[], origin}` → `ApplyResult` | `fs.write` selon `origin` |
 | Processus | `process_run` | `{workspaceId, command, args, cwd, env, channel}` → `RunId` | `process.run` |
 | | `process_kill` | `{runId}` → `()` | — |
@@ -322,6 +324,10 @@ Ordre conçu pour que chaque étape soit utilisable seule et taguée `v0.x.0-dev
 
 Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), agent IA (OpenCode), SonarQube, tests du projet utilisateur, CI/CD, Stitch, Linux/macOS signés.
 
+| # | Livrable | Contenu | Version visée |
+| --- | --- | --- | --- |
+| M8 ✅ | **Tests du projet** | détection Vitest / Jest / bun test / cargo test, exécution supervisée, résultats par fichier, ligne en cause cliquable (voir §11 octies) | 0.10.0 |
+
 ---
 
 ## 11. Risques propres à l'architecture
@@ -387,6 +393,17 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - Vérifié avec l'exécutable release (`target/release/design-code.exe`, mêmes ressources que l'installeur) : serveur lancé depuis la ressource, dossier d'extensions dans les données, connexion du WebView de production (origine `http://tauri.localhost`) acceptée par le serveur, aucun processus restant après arrêt brutal. **Non vérifié** : l'installation elle-même (installeur non exécuté), le rendu visuel de la version release, le workflow GitHub `release`.
 - **Workflow `release`** : tag `vX.Y.Z` (sans suffixe) ou lancement manuel ; construit l'installeur et le joint à une release GitHub **en brouillon**. Aucun lien de téléchargement n'est publié sur le site tant qu'une release n'est pas publiée.
 - **Mise à jour automatique reportée** : elle demande une paire de clés de signature (la clé privée et son mot de passe ne doivent vivre que dans les secrets GitHub, jamais dans le dépôt) et un point de publication (`latest.json` d'une release publiée). Décision à prendre : hébergement des releases et garde de la clé.
+
+## 11 octies. Constats de M8 (4 décembre 2026)
+
+- **Lanceurs** (`dc-core::testing`) : Vitest (dépendance `vitest` ou script `test` qui commence par `vitest`), Jest (idem), bun test (script `test` = `bun test …`), cargo test (`Cargo.toml` à la racine). Plusieurs peuvent coexister : l'interface propose de choisir. **pytest non pris en charge** : pas de Python avec pytest sur le poste de développement pour le vérifier.
+- **Résultats lus dans un format machine**, jamais dans la sortie colorée : JSON Vitest/Jest (même format, `--reporter=json --outputFile.json=…` / `--json --outputFile=…`), JUnit XML pour bun (`--reporter=junit --reporter-outfile=…`, lu avec `quick-xml`), texte libtest pour cargo (le JSON de libtest n'est pas stable). Rapports dans le dossier temporaire du système, supprimés après lecture. Pour cargo, les cibles (`Running unittests src/lib.rs`) arrivent sur stderr et les résultats sur stdout : les blocs sont associés dans l'ordre.
+- **Commande** : binaire local via le gestionnaire de paquets du projet (`npm exec -- vitest`, `pnpm exec`, `yarn`, `bun x`), avec `CI=1`, `NO_COLOR=1`. Dossier approuvé obligatoire ; `node_modules` absent → message « lancez … install », jamais d'installation automatique.
+- **Emplacements** : la première position `fichier:ligne:colonne` d'un message d'échec qui désigne un fichier existant du projet (hors `node_modules`, `target`) devient un lien vers l'éditeur ; à défaut, la ligne de déclaration du test (bun). Les messages sont nettoyés : lignes de pile internes (dépendances, `node:internal`) retirées, chemins du projet raccourcis en chemins relatifs.
+- **Processus** : même supervision que l'aperçu (module commun `sidecars/process.rs` : sans console, Job Object) ; une exécution à la fois ; arrêt, changement de dossier et fermeture de l'application tuent l'arbre ; reprise de l'affichage après rechargement du WebView (`tests_attach`) ; historique dans la table `run` (`kind = 'test'`).
+- Vérifié dans l'application (WebView2 + CDP) sur quatre projets de test, chacun avec un test réussi, un en échec et un ignoré : bun test, Vitest (npm), Jest (npm), cargo test (deux cibles) → compteurs justes, message et ligne en cause ; clic sur l'emplacement → éditeur ouvert à la ligne 9 ; mode restreint refusé ; « Arrêter » pendant un test de 30 s → processus `bun test` tué ; rechargement de la fenêtre pendant l'exécution → « en cours… » puis résultats. **Non vérifié** : pnpm et yarn, un vrai projet de taille réelle, Linux/macOS.
+
+![Panneau Tests](images/m8-tests.png)
 
 ## 12. Questions encore ouvertes
 

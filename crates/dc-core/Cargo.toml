@@ -15,6 +15,7 @@ thiserror.workspace = true
 rusqlite.workspace = true
 ts-rs.workspace = true
 dunce.workspace = true
+quick-xml.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
