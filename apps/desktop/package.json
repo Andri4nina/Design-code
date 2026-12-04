@@ -1,7 +1,7 @@
 {
   "name": "design-code-desktop",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,8 @@
     "ext-host:fetch": "node scripts/fetch-ext-host.mjs",
     "ext-host:bundle": "node scripts/prepare-ext-host-bundle.mjs",
     "tauri:bundle": "bun run ext-host:bundle && tauri build --config src-tauri/tauri.bundle.conf.json",
-    "tauri:debug": "tauri dev --config src-tauri/tauri.debug.conf.json"
+    "tauri:debug": "tauri dev --config src-tauri/tauri.debug.conf.json",
+    "icons:material": "node scripts/material-icons.mjs"
   },
   "dependencies": {
     "@codingame/monaco-vscode-api": "38.0.0",
@@ -47,6 +48,7 @@
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "2",
     "lucide-react": "^1.87.0",
+    "material-icon-theme": "^5.41.0",
     "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@38.0.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

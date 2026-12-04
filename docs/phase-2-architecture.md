@@ -450,6 +450,12 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - Éléments de la maquette **non repris** car sans fonctionnalité réelle derrière : assistant IA, notifications, profil, qualité / CI, fusion de PR, push, calendrier.
 - Vérifié dans l'application (WebView2 + CDP) : Git (dépôt de démonstration), Tâches, Tests (Vitest : 1 réussi, 1 échoué, 1 ignoré, inspecteur sur l'échec), Aperçu (Vite, bascule Mobile, sélection d'un élément → inspecteur). Tests `dc-core` : branches et bascule.
 
+## 11 terdecies. Logo « ruban plié », rail et explorateur (4 décembre 2026, v0.14.0)
+
+- **Logo** : D et C formés d'un ruban replié (`docs/images/logo-dc.svg`, viewBox carré `0 -24 261 261`) ; icônes de l'application régénérées (`tauri icon` depuis un rendu 1024 px), favicon, icône Apple et image Open Graph du site.
+- **Rail** : icônes seules (24 px), largeur 64 px, barre verticale signal sur la vue active ; libellés en infobulle et `aria-label`.
+- **Explorateur** : rendu façon VS Code (lignes de 22 px, chevrons, guides d'indentation, racine repliable, actualiser / réduire) avec les icônes **Material Icon Theme** (paquet `material-icon-theme`, MIT, voir `apps/desktop/THIRD_PARTY_NOTICES.md`). Correspondances générées par `bun run icons:material` dans `src/features/explorer/material-icons.json` : nom exact, puis extension la plus longue, puis icône par défaut ; dossiers ouverts / fermés.
+
 ## 12. Questions encore ouvertes
 
 1. **Plateforme du MVP** : Windows d'abord (hypothèse retenue dans ce document, M7) ou les trois ?
