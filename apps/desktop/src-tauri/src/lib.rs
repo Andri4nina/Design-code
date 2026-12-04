@@ -78,6 +78,9 @@ pub fn run() {
             commands::tests::tests_run,
             commands::tests::tests_stop,
             commands::tests::tests_attach,
+            commands::visual::visual_locate,
+            commands::visual::visual_inspect,
+            commands::visual::visual_set_classes,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Design Code");

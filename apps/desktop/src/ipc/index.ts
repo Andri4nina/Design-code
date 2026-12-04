@@ -2,6 +2,8 @@
 // Les types viennent de `./generated`, produits par `cargo test -p dc-core` : ne pas les écrire à la main.
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { ClassValue } from "./generated/ClassValue";
+import type { ElementSource } from "./generated/ElementSource";
 import type { ExtHostInfo } from "./generated/ExtHostInfo";
 import type { IpcError } from "./generated/IpcError";
 import type { NewTask } from "./generated/NewTask";
@@ -25,9 +27,13 @@ import type { TestRunner } from "./generated/TestRunner";
 import type { TestStatus } from "./generated/TestStatus";
 import type { TestStatusSnapshot } from "./generated/TestStatusSnapshot";
 import type { TestTarget } from "./generated/TestTarget";
+import type { TextEdit } from "./generated/TextEdit";
+import type { VisualTarget } from "./generated/VisualTarget";
 import type { Workspace } from "./generated/Workspace";
 
 export type {
+  ClassValue,
+  ElementSource,
   ExtHostInfo,
   IpcError,
   NewTask,
@@ -51,6 +57,8 @@ export type {
   TestStatus,
   TestStatusSnapshot,
   TestTarget,
+  TextEdit,
+  VisualTarget,
   Workspace,
 };
 
@@ -118,6 +126,15 @@ export const ipc = {
     channel.onmessage = onEvent;
     return invoke<TestStatusSnapshot | null>("tests_attach", { channel });
   },
+
+  /** Résout la valeur `data-dc-loc` d'un élément de l'aperçu (fichier du dossier ouvert). */
+  visualLocate: (loc: string) => invoke<VisualTarget>("visual_locate", { loc }),
+  /** Balise et classes de l'élément en `line:column` de `source`. */
+  visualInspect: (source: string, line: number, column: number) =>
+    invoke<ElementSource>("visual_inspect", { source, line, column }),
+  /** Remplacement (positions UTF-16) qui donne `classes` à l'élément ; `null` : rien à changer. */
+  visualSetClasses: (source: string, line: number, column: number, classes: string) =>
+    invoke<TextEdit | null>("visual_set_classes", { source, line, column, classes }),
 };
 
 /** Message lisible d'une erreur quelconque (commande Rust, exception JS…). */
