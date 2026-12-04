@@ -16,6 +16,8 @@ use dc_core::preview::{LogStream, PreviewEvent, PreviewLog, PreviewStatus, strip
 use dc_core::{IpcError, db, runs};
 use tauri::ipc::Channel;
 
+use super::process::{self, Group};
+
 const MAX_LOGS: usize = 500;
 
 struct Shared {
@@ -76,8 +78,7 @@ impl Shared {
 struct Running {
     shared: Arc<Shared>,
     child: Arc<Mutex<Child>>,
-    #[cfg(windows)]
-    job: Option<win32job::Job>,
+    group: Group,
 }
 
 #[derive(Default)]
@@ -117,20 +118,8 @@ impl PreviewState {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            // Groupe de processus propre, pour arrêter aussi les enfants.
-            command.process_group(0);
-        }
-        let mut child = match command.spawn() {
-            Ok(c) => c,
+        let (mut child, group) = match process::spawn(&mut command) {
+            Ok(p) => p.into_parts(),
             Err(e) => {
                 let _ = runs::finish(&conn, &run_id, None);
                 return Err(IpcError::new(
@@ -140,11 +129,6 @@ impl PreviewState {
             }
         };
         log::info!("aperçu lancé (pid {}) : {display}", child.id());
-
-        #[cfg(windows)]
-        let job = bind_to_job(&child)
-            .map_err(|e| log::warn!("Job Object indisponible pour l'aperçu : {e}"))
-            .ok();
 
         let shared = Arc::new(Shared {
             run_id: run_id.clone(),
@@ -182,8 +166,7 @@ impl PreviewState {
         *self.0.lock().unwrap() = Some(Running {
             shared,
             child,
-            #[cfg(windows)]
-            job,
+            group,
         });
         Ok(status)
     }
@@ -198,16 +181,7 @@ impl PreviewState {
         }
         running.shared.stopping.store(true, Ordering::SeqCst);
         running.shared.system("Arrêt demandé.");
-        #[cfg(windows)]
-        drop(running.job); // kill-on-close : tout l'arbre de processus
-        let mut child = running.child.lock().unwrap();
-        #[cfg(unix)]
-        {
-            let _ = Command::new("kill")
-                .args(["-TERM", &format!("-{}", child.id())])
-                .status();
-        }
-        let _ = child.kill();
+        running.group.kill(&mut running.child.lock().unwrap());
     }
 
     /// Rebranche le flux d'événements (après un rechargement du WebView) et renvoie l'état.
@@ -283,17 +257,6 @@ fn watch(
             std::thread::sleep(Duration::from_millis(250));
         }
     });
-}
-
-#[cfg(windows)]
-fn bind_to_job(child: &Child) -> Result<win32job::Job, String> {
-    use std::os::windows::io::AsRawHandle;
-    let mut limits = win32job::ExtendedLimitInfo::new();
-    limits.limit_kill_on_job_close();
-    let job = win32job::Job::create_with_limit_info(&limits).map_err(|e| e.to_string())?;
-    job.assign_process(child.as_raw_handle() as isize)
-        .map_err(|e| e.to_string())?;
-    Ok(job)
 }
 
 fn free_port() -> Result<u16, String> {

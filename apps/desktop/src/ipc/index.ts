@@ -9,6 +9,7 @@ import type { PreviewEvent } from "./generated/PreviewEvent";
 import type { PreviewLog } from "./generated/PreviewLog";
 import type { PreviewStatus } from "./generated/PreviewStatus";
 import type { ProjectInfo } from "./generated/ProjectInfo";
+import type { SourceLocation } from "./generated/SourceLocation";
 import type { StartedTask } from "./generated/StartedTask";
 import type { Task } from "./generated/Task";
 import type { TaskEvent } from "./generated/TaskEvent";
@@ -16,6 +17,14 @@ import type { TaskLink } from "./generated/TaskLink";
 import type { TaskLinkKind } from "./generated/TaskLinkKind";
 import type { TaskPatch } from "./generated/TaskPatch";
 import type { TaskStatus } from "./generated/TaskStatus";
+import type { TestCase } from "./generated/TestCase";
+import type { TestEvent } from "./generated/TestEvent";
+import type { TestFile } from "./generated/TestFile";
+import type { TestReport } from "./generated/TestReport";
+import type { TestRunner } from "./generated/TestRunner";
+import type { TestStatus } from "./generated/TestStatus";
+import type { TestStatusSnapshot } from "./generated/TestStatusSnapshot";
+import type { TestTarget } from "./generated/TestTarget";
 import type { Workspace } from "./generated/Workspace";
 
 export type {
@@ -26,6 +35,7 @@ export type {
   PreviewLog,
   PreviewStatus,
   ProjectInfo,
+  SourceLocation,
   StartedTask,
   Task,
   TaskEvent,
@@ -33,6 +43,14 @@ export type {
   TaskLinkKind,
   TaskPatch,
   TaskStatus,
+  TestCase,
+  TestEvent,
+  TestFile,
+  TestReport,
+  TestRunner,
+  TestStatus,
+  TestStatusSnapshot,
+  TestTarget,
   Workspace,
 };
 
@@ -80,6 +98,21 @@ export const ipc = {
     const channel = new Channel<PreviewEvent>();
     channel.onmessage = onEvent;
     return invoke<PreviewStatus | null>("preview_attach", { channel });
+  },
+
+  testsDetect: () => invoke<TestTarget[]>("tests_detect"),
+  /** Lance les tests ; `onEvent` reçoit la sortie puis le rapport. */
+  testsRun: (runner: TestRunner, onEvent: (e: TestEvent) => void) => {
+    const channel = new Channel<TestEvent>();
+    channel.onmessage = onEvent;
+    return invoke<TestStatusSnapshot>("tests_run", { runner, channel });
+  },
+  testsStop: () => invoke<void>("tests_stop"),
+  /** Reprend la dernière exécution (après rechargement), `null` s'il n'y en a pas. */
+  testsAttach: (onEvent: (e: TestEvent) => void) => {
+    const channel = new Channel<TestEvent>();
+    channel.onmessage = onEvent;
+    return invoke<TestStatusSnapshot | null>("tests_attach", { channel });
   },
 };
 
