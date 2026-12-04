@@ -70,7 +70,7 @@ export default function Home() {
           <div className="relative mx-auto grid max-w-6xl gap-16 px-6 pb-24 pt-28 lg:grid-cols-[1.1fr_0.9fr] lg:items-end">
             <Stagger onLoad stagger={0.12} delay={0.15}>
               <Item as="p" className="mb-6 inline-flex items-center gap-2 rounded-full border border-ink-700 bg-ink-900 px-3 py-1 font-mono text-xs text-ink-300">
-                <span className="size-1.5 animate-pulse rounded-full bg-flare-400" aria-hidden />
+                <span className="size-1.5 motion-safe:animate-pulse rounded-full bg-flare-400" aria-hidden />
                 Bêta publique — Windows, macOS, Linux
               </Item>
               <h1 className="font-display text-5xl font-semibold leading-[1.05] tracking-tight text-balance sm:text-6xl xl:text-7xl">

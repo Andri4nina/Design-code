@@ -1,4 +1,4 @@
-import { HoverArrow, HoverBar, Item, Stagger } from "@/components/motion";
+import { HoverArrow, HoverBar, Item, Reveal, Stagger } from "@/components/motion";
 import { formatSize, platformName, releasesUrl, type Platform, type Release } from "@/lib/releases";
 
 const platforms: { id: Platform; requirement: string }[] = [
@@ -42,7 +42,10 @@ export function DownloadGrid({ release }: { release: Release | null }) {
                           {f.arch} · {formatSize(f.size)}
                         </span>
                       </span>
-                      <span aria-hidden className="text-ink-500 transition-colors group-hover/dl:text-signal-300">
+                      <span
+                        aria-hidden
+                        className="text-ink-500 transition-all duration-300 group-hover/dl:translate-y-0.5 group-hover/dl:text-signal-300"
+                      >
                         ↓
                       </span>
                     </a>
@@ -61,6 +64,7 @@ export function DownloadGrid({ release }: { release: Release | null }) {
 export function ReleaseLine({ release }: { release: Release | null }) {
   if (!release) {
     return (
+      <Reveal>
       <p className="text-ink-300">
         Aucune version téléchargeable pour l&apos;instant. Les versions publiées apparaissent sur{" "}
         <a href={releasesUrl} className="text-signal-400 hover:text-signal-300">
@@ -68,10 +72,12 @@ export function ReleaseLine({ release }: { release: Release | null }) {
         </a>
         .
       </p>
+      </Reveal>
     );
   }
   const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date(release.publishedAt));
   return (
+    <Reveal>
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-300">
       <span className="font-mono text-ink-100">v{release.version}</span>
       {release.prerelease && <span className="rounded border border-flare-400/40 px-1.5 py-0.5 font-mono text-[11px] text-flare-400">bêta</span>}
@@ -85,5 +91,6 @@ export function ReleaseLine({ release }: { release: Release | null }) {
         </a>
       )}
     </p>
+    </Reveal>
   );
 }

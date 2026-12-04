@@ -5,16 +5,18 @@
  * - entrée : les éléments glissent en place quand ils arrivent à l'écran ;
  * - survol : soulèvement et accents animés ;
  * - après survol : retour en ressort à l'état de repos.
- * Les préférences « réduire les animations » du système sont respectées (MotionConfig).
+ *
+ * « Réduire les animations » (préférence système) : les entrées et effets de survol, brefs et
+ * déclenchés une seule fois, restent joués ; seules les boucles infinies s'arrêtent.
  */
-import { MotionConfig, motion, type Variants } from "motion/react";
+import { MotionConfig, motion, useReducedMotion, type Variants } from "motion/react";
 import type { ReactNode } from "react";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const spring = { type: "spring", stiffness: 320, damping: 22 } as const;
 
 export function MotionProvider({ children }: { children: ReactNode }) {
-  return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
+  return <MotionConfig reducedMotion="never">{children}</MotionConfig>;
 }
 
 const container = (stagger: number, delay: number): Variants => ({
@@ -92,8 +94,10 @@ export function Item({
     <Tag
       className={className}
       {...(href ? { href } : {})}
-      variants={{ ...base, hover: lift ? { y: -lift, transition: spring } : {} }}
-      whileHover="hover"
+      // Aucun libellé de variante ici (initial, whileHover…) : un enfant qui en porte un « pilote »
+      // ses propres variantes et n'est plus animé par le <Stagger> parent (il resterait masqué).
+      variants={base}
+      whileHover={lift ? { y: -lift, transition: spring } : undefined}
       whileTap={lift ? { scale: 0.98 } : undefined}
     >
       {children}
@@ -177,10 +181,12 @@ export function PressLink({ href, className, children }: { href: string; classNa
 
 /** Cadre de sélection de l'éditeur visuel : se redimensionne en boucle comme sous la souris. */
 export function ResizingSelection({ className }: { className?: string }) {
+  // Boucle infinie : arrêtée si l'utilisateur demande à réduire les animations.
+  const reduce = useReducedMotion();
   return (
     <motion.div
       className={`origin-left ${className ?? ""}`}
-      animate={{ scaleX: [1, 0.82, 0.82, 1, 1], scaleY: [1, 1, 1.12, 1.12, 1] }}
+      animate={reduce ? undefined : { scaleX: [1, 0.82, 0.82, 1, 1], scaleY: [1, 1, 1.12, 1.12, 1] }}
       transition={{ duration: 6, ease: "easeInOut", repeat: Infinity, times: [0, 0.2, 0.45, 0.7, 1] }}
     />
   );
