@@ -3,6 +3,8 @@
 
 pub mod preview;
 pub mod tasks;
+pub mod tests;
+pub mod visual;
 
 use std::path::Path;
 
@@ -12,6 +14,7 @@ use tauri::State;
 
 use crate::sidecars::ext_host::ExtHostState;
 use crate::sidecars::preview::PreviewState;
+use crate::sidecars::tests::TestsState;
 use crate::state::CurrentWorkspace;
 
 /// Connexion à l'Extension Host et dossier ouvert.
@@ -41,10 +44,12 @@ pub fn workspace_open(
     workspaces: State<'_, Workspaces>,
     current: State<'_, CurrentWorkspace>,
     preview: State<'_, PreviewState>,
+    tests: State<'_, TestsState>,
     path: String,
 ) -> Result<Workspace, IpcError> {
     let w = workspaces.open_folder(Path::new(&path))?;
     preview.stop();
+    tests.reset();
     log::info!("workspace « {} » ouvert ({})", w.name, w.id);
     current.set(Some(w.clone()));
     Ok(w)
@@ -52,8 +57,13 @@ pub fn workspace_open(
 
 /// Ferme le dossier courant (retour à l'écran d'accueil).
 #[tauri::command]
-pub fn workspace_close(current: State<'_, CurrentWorkspace>, preview: State<'_, PreviewState>) {
+pub fn workspace_close(
+    current: State<'_, CurrentWorkspace>,
+    preview: State<'_, PreviewState>,
+    tests: State<'_, TestsState>,
+) {
     preview.stop();
+    tests.reset();
     current.set(None);
 }
 

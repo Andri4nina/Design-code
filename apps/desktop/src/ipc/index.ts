@@ -2,6 +2,8 @@
 // Les types viennent de `./generated`, produits par `cargo test -p dc-core` : ne pas les écrire à la main.
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { ClassValue } from "./generated/ClassValue";
+import type { ElementSource } from "./generated/ElementSource";
 import type { ExtHostInfo } from "./generated/ExtHostInfo";
 import type { IpcError } from "./generated/IpcError";
 import type { NewTask } from "./generated/NewTask";
@@ -9,6 +11,7 @@ import type { PreviewEvent } from "./generated/PreviewEvent";
 import type { PreviewLog } from "./generated/PreviewLog";
 import type { PreviewStatus } from "./generated/PreviewStatus";
 import type { ProjectInfo } from "./generated/ProjectInfo";
+import type { SourceLocation } from "./generated/SourceLocation";
 import type { StartedTask } from "./generated/StartedTask";
 import type { Task } from "./generated/Task";
 import type { TaskEvent } from "./generated/TaskEvent";
@@ -16,9 +19,21 @@ import type { TaskLink } from "./generated/TaskLink";
 import type { TaskLinkKind } from "./generated/TaskLinkKind";
 import type { TaskPatch } from "./generated/TaskPatch";
 import type { TaskStatus } from "./generated/TaskStatus";
+import type { TestCase } from "./generated/TestCase";
+import type { TestEvent } from "./generated/TestEvent";
+import type { TestFile } from "./generated/TestFile";
+import type { TestReport } from "./generated/TestReport";
+import type { TestRunner } from "./generated/TestRunner";
+import type { TestStatus } from "./generated/TestStatus";
+import type { TestStatusSnapshot } from "./generated/TestStatusSnapshot";
+import type { TestTarget } from "./generated/TestTarget";
+import type { TextEdit } from "./generated/TextEdit";
+import type { VisualTarget } from "./generated/VisualTarget";
 import type { Workspace } from "./generated/Workspace";
 
 export type {
+  ClassValue,
+  ElementSource,
   ExtHostInfo,
   IpcError,
   NewTask,
@@ -26,6 +41,7 @@ export type {
   PreviewLog,
   PreviewStatus,
   ProjectInfo,
+  SourceLocation,
   StartedTask,
   Task,
   TaskEvent,
@@ -33,6 +49,16 @@ export type {
   TaskLinkKind,
   TaskPatch,
   TaskStatus,
+  TestCase,
+  TestEvent,
+  TestFile,
+  TestReport,
+  TestRunner,
+  TestStatus,
+  TestStatusSnapshot,
+  TestTarget,
+  TextEdit,
+  VisualTarget,
   Workspace,
 };
 
@@ -64,8 +90,12 @@ export const ipc = {
     invoke<TaskLink>("task_link_add", { taskId, kind, target }),
   taskLinkRemove: (linkId: string) => invoke<void>("task_link_remove", { linkId }),
   taskEvents: (taskId: string) => invoke<TaskEvent[]>("task_events", { taskId }),
-  /** Crée ou rejoint la branche `feat/…` de la tâche (dossier approuvé uniquement). */
-  taskStart: (id: string) => invoke<StartedTask>("task_start", { id }),
+  /**
+   * Crée ou rejoint la branche `feat/…` de la tâche (dossier approuvé uniquement).
+   * Erreur `git.subfolder` si le dossier est dans un dépôt plus large, sauf `allowParentRepo`.
+   */
+  taskStart: (id: string, allowParentRepo = false) =>
+    invoke<StartedTask>("task_start", { id, allowParentRepo }),
 
   projectDetect: () => invoke<ProjectInfo>("project_detect"),
   /** Lance le serveur de développement ; `onEvent` reçoit la sortie, « prêt » et la fin. */
@@ -81,6 +111,30 @@ export const ipc = {
     channel.onmessage = onEvent;
     return invoke<PreviewStatus | null>("preview_attach", { channel });
   },
+
+  testsDetect: () => invoke<TestTarget[]>("tests_detect"),
+  /** Lance les tests ; `onEvent` reçoit la sortie puis le rapport. */
+  testsRun: (runner: TestRunner, onEvent: (e: TestEvent) => void) => {
+    const channel = new Channel<TestEvent>();
+    channel.onmessage = onEvent;
+    return invoke<TestStatusSnapshot>("tests_run", { runner, channel });
+  },
+  testsStop: () => invoke<void>("tests_stop"),
+  /** Reprend la dernière exécution (après rechargement), `null` s'il n'y en a pas. */
+  testsAttach: (onEvent: (e: TestEvent) => void) => {
+    const channel = new Channel<TestEvent>();
+    channel.onmessage = onEvent;
+    return invoke<TestStatusSnapshot | null>("tests_attach", { channel });
+  },
+
+  /** Résout la valeur `data-dc-loc` d'un élément de l'aperçu (fichier du dossier ouvert). */
+  visualLocate: (loc: string) => invoke<VisualTarget>("visual_locate", { loc }),
+  /** Balise et classes de l'élément en `line:column` de `source`. */
+  visualInspect: (source: string, line: number, column: number) =>
+    invoke<ElementSource>("visual_inspect", { source, line, column }),
+  /** Remplacement (positions UTF-16) qui donne `classes` à l'élément ; `null` : rien à changer. */
+  visualSetClasses: (source: string, line: number, column: number, classes: string) =>
+    invoke<TextEdit | null>("visual_set_classes", { source, line, column, classes }),
 };
 
 /** Message lisible d'une erreur quelconque (commande Rust, exception JS…). */

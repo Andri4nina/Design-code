@@ -38,6 +38,15 @@ export const site = {
     "Tauri",
     "Rust",
     "extensions VS Code",
+    "Open VSX",
+    "éditeur visuel Tailwind",
+    "IDE gratuit",
+    "IDE open source",
+    "télécharger IDE",
+    "IDE Windows macOS Linux",
+    "React",
+    "Vite",
+    "Next.js",
   ],
 } as const;
 
@@ -57,4 +66,7 @@ export const publicRoutes: {
   path: string;
   changeFrequency: "daily" | "weekly" | "monthly" | "yearly";
   priority: number;
-}[] = [{ path: "/", changeFrequency: "weekly", priority: 1 }];
+}[] = [
+  { path: "/", changeFrequency: "weekly", priority: 1 },
+  { path: "/telecharger", changeFrequency: "weekly", priority: 0.9 },
+];

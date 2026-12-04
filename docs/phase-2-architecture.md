@@ -132,7 +132,7 @@ Tailwind v4 uniquement ([ADR 0008](adr/0008-tailwind-uniquement.md)). Les jetons
 - **Canaux** (`tauri::ipc::Channel`) pour les flux (sortie d'un processus).
 - Types partagés générés depuis Rust avec **`ts-rs`** dans `src/ipc/generated/` (jamais écrits à la main).
 - Erreurs : toujours `{ code: string, message: string, details?: unknown }`. Codes stables (`perm.denied`, `fs.not_found`, `process.spawn_failed`…).
-- Les capacités Tauri (`capabilities/*.json`) n'autorisent que nos commandes et les plugins nécessaires ; activer `security.csp` (aujourd'hui `null`) avant la première version publique.
+- Les capacités Tauri (`capabilities/*.json`) n'autorisent que nos commandes et les plugins nécessaires ; `security.csp` est active depuis la 0.10.1 (voir §11 nonies).
 
 ### 4.2 Commandes du MVP
 
@@ -145,6 +145,10 @@ Tailwind v4 uniquement ([ADR 0008](adr/0008-tailwind-uniquement.md)). Les jetons
 | | `workspace_set_trust` | `{id, trusted}` → `()` | confirmation utilisateur |
 | Détection | `project_detect` ✅ | — → `ProjectInfo` (framework, gestionnaire de paquets, commande `dev`) | — |
 | Aperçu | `preview_start` / `preview_stop` / `preview_attach` ✅ | `Channel<PreviewEvent>` → `PreviewStatus` | dossier approuvé (exécute les scripts) |
+| Tests | `tests_detect` ✅ | — → `TestTarget[]` (Vitest, Jest, bun test, cargo test) | — |
+| | `tests_run` / `tests_stop` / `tests_attach` ✅ | `{runner}` + `Channel<TestEvent>` → `TestStatusSnapshot` | dossier approuvé (exécute le code du projet) |
+| Éditeur visuel | `visual_locate` ✅ | `{loc}` (`fichier:ligne:colonne`) → `VisualTarget` (chemin vérifié dans le dossier ouvert) | — |
+| | `visual_inspect` / `visual_set_classes` ✅ | `{source, line, column[, classes]}` → `ElementSource` / `TextEdit \| null` (calcul pur, l'écriture passe par le modèle de l'éditeur) | diff affiché et validé avant écriture |
 | Fichiers | `fs_apply_edit` | `{workspaceId, edits: FileEdit[], origin}` → `ApplyResult` | `fs.write` selon `origin` |
 | Processus | `process_run` | `{workspaceId, command, args, cwd, env, channel}` → `RunId` | `process.run` |
 | | `process_kill` | `{runId}` → `()` | — |
@@ -322,6 +326,11 @@ Ordre conçu pour que chaque étape soit utilisable seule et taguée `v0.x.0-dev
 
 Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), agent IA (OpenCode), SonarQube, tests du projet utilisateur, CI/CD, Stitch, Linux/macOS signés.
 
+| # | Livrable | Contenu | Version visée |
+| --- | --- | --- | --- |
+| M8 ✅ | **Tests du projet** | détection Vitest / Jest / bun test / cargo test, exécution supervisée, résultats par fichier, ligne en cause cliquable (voir §11 octies) | 0.10.0 |
+| M9 ✅ (v1) | **Éditeur visuel** | projets Vite + React + Tailwind : sélection d'un élément dans l'aperçu, inspecteur de classes, aperçu temporaire, diff puis écriture dans le code (voir §11 decies) | 0.11.0 |
+
 ---
 
 ## 11. Risques propres à l'architecture
@@ -387,6 +396,37 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - Vérifié avec l'exécutable release (`target/release/design-code.exe`, mêmes ressources que l'installeur) : serveur lancé depuis la ressource, dossier d'extensions dans les données, connexion du WebView de production (origine `http://tauri.localhost`) acceptée par le serveur, aucun processus restant après arrêt brutal. **Non vérifié** : l'installation elle-même (installeur non exécuté), le rendu visuel de la version release, le workflow GitHub `release`.
 - **Workflow `release`** : tag `vX.Y.Z` (sans suffixe) ou lancement manuel ; construit l'installeur et le joint à une release GitHub **en brouillon**. Aucun lien de téléchargement n'est publié sur le site tant qu'une release n'est pas publiée.
 - **Mise à jour automatique reportée** : elle demande une paire de clés de signature (la clé privée et son mot de passe ne doivent vivre que dans les secrets GitHub, jamais dans le dépôt) et un point de publication (`latest.json` d'une release publiée). Décision à prendre : hébergement des releases et garde de la clé.
+
+## 11 octies. Constats de M8 (4 décembre 2026)
+
+- **Lanceurs** (`dc-core::testing`) : Vitest (dépendance `vitest` ou script `test` qui commence par `vitest`), Jest (idem), bun test (script `test` = `bun test …`), cargo test (`Cargo.toml` à la racine). Plusieurs peuvent coexister : l'interface propose de choisir. **pytest non pris en charge** : pas de Python avec pytest sur le poste de développement pour le vérifier.
+- **Résultats lus dans un format machine**, jamais dans la sortie colorée : JSON Vitest/Jest (même format, `--reporter=json --outputFile.json=…` / `--json --outputFile=…`), JUnit XML pour bun (`--reporter=junit --reporter-outfile=…`, lu avec `quick-xml`), texte libtest pour cargo (le JSON de libtest n'est pas stable). Rapports dans le dossier temporaire du système, supprimés après lecture. Pour cargo, les cibles (`Running unittests src/lib.rs`) arrivent sur stderr et les résultats sur stdout : les blocs sont associés dans l'ordre.
+- **Commande** : binaire local via le gestionnaire de paquets du projet (`npm exec -- vitest`, `pnpm exec`, `yarn`, `bun x`), avec `CI=1`, `NO_COLOR=1`. Dossier approuvé obligatoire ; `node_modules` absent → message « lancez … install », jamais d'installation automatique.
+- **Emplacements** : la première position `fichier:ligne:colonne` d'un message d'échec qui désigne un fichier existant du projet (hors `node_modules`, `target`) devient un lien vers l'éditeur ; à défaut, la ligne de déclaration du test (bun). Les messages sont nettoyés : lignes de pile internes (dépendances, `node:internal`) retirées, chemins du projet raccourcis en chemins relatifs.
+- **Processus** : même supervision que l'aperçu (module commun `sidecars/process.rs` : sans console, Job Object) ; une exécution à la fois ; arrêt, changement de dossier et fermeture de l'application tuent l'arbre ; reprise de l'affichage après rechargement du WebView (`tests_attach`) ; historique dans la table `run` (`kind = 'test'`).
+- Vérifié dans l'application (WebView2 + CDP) sur quatre projets de test, chacun avec un test réussi, un en échec et un ignoré : bun test, Vitest (npm), Jest (npm), cargo test (deux cibles) → compteurs justes, message et ligne en cause ; clic sur l'emplacement → éditeur ouvert à la ligne 9 ; mode restreint refusé ; « Arrêter » pendant un test de 30 s → processus `bun test` tué ; rechargement de la fenêtre pendant l'exécution → « en cours… » puis résultats. **Non vérifié** : pnpm et yarn, un vrai projet de taille réelle, Linux/macOS.
+
+![Panneau Tests](images/m8-tests.png)
+
+## 11 nonies. Durcissement (4 décembre 2026, v0.10.1)
+
+- **Content Security Policy** du WebView (`app.security.csp` dans `tauri.conf.json`) : pas de script en ligne ni d'`eval` (seul `wasm-unsafe-eval`, pour les grammaires TextMate) ; connexions limitées à l'IPC Tauri, au REH et à l'aperçu sur `127.0.0.1`, à Open VSX et à la liste de contrôle des extensions (`raw.githubusercontent.com`) ; cadres limités à l'aperçu local ; `object-src 'none'`, `form-action 'none'`. `devCsp` ajoute seulement ce dont Vite a besoin (script en ligne, WebSocket du rechargement à chaud). **Attention** : `tauri dev` (chargement depuis `devUrl`) n'applique pas la CSP ; elle ne s'applique qu'avec le protocole personnalisé (build de production ou `tauri build --debug`).
+- Vérifié dans un build `tauri build --debug --no-bundle` (dist de production servi par `http://tauri.localhost`) : en-tête CSP présent, script en ligne injecté bloqué, aucune violation relevée pendant un parcours éditeur, recherche, galerie (recherche Open VSX), terminal, aperçu Vite (iframe), tests. **Limite connue** : un aperçu servi sur `[::1]` n'est pas autorisé (la CSP n'accepte pas d'adresse IPv6) ; les serveurs détectés écoutent sur `127.0.0.1` ou `localhost`.
+- **Origine du WebView** pour le CORS du REH : choisie avec `tauri::is_dev()` (protocole personnalisé ou non) au lieu de `cfg!(debug_assertions)`, sinon un build de débogage avec protocole personnalisé était refusé.
+- **Démarrer une tâche depuis un sous-dossier de dépôt** : `tasks::start` refuse (`git.subfolder`, avec la racine du dépôt) quand le dossier ouvert n'est pas la racine du dépôt Git ; l'interface demande alors confirmation, car la branche change pour tout le dépôt parent, puis relance avec `allowParentRepo`.
+- **Coloration syntaxique** : JavaScript, HTML, CSS, Markdown, YAML, shell et XML n'avaient aucune grammaire ; ajout des extensions par défaut `@codingame/monaco-vscode-*-default-extension` correspondantes.
+
+## 11 decies. Constats de M9 — éditeur visuel v1 (4 décembre 2026)
+
+- **Périmètre** : projets **Vite** dont le script `dev` lance directement `vite` (sans `--config`, sans enchaînement de commandes), fichiers `.jsx`/`.tsx`, éléments HTML (balises en minuscules). Next.js, Vue, Svelte, composants et CSS classique : non pris en charge ; le bouton « Sélectionner » de l'aperçu indique pourquoi.
+- **Instrumentation sans toucher au projet** : au lancement de l'aperçu, Design Code écrit `node_modules/.design-code/` (configuration Vite qui charge celle du projet avec `loadConfigFromFile` puis ajoute un plugin) et passe `--config` à Vite. Le plugin (`apply: "serve"`, jamais en build) ajoute `data-dc-loc="fichier:ligne:colonne"` aux balises HTML et injecte le script de sélection. L'analyse JSX est un petit analyseur sans dépendance (le projet n'a pas forcément Babel) : un fichier qu'il ne sait pas lire (générique TypeScript `<T extends …>` en `.tsx`, par exemple) est servi tel quel, avec un avertissement dans la sortie de Vite.
+- **Dialogue page ↔ IDE** par `postMessage` (origines différentes) : l'IDE n'accepte que les messages de son cadre d'aperçu, à son origine ; la page n'accepte que ceux de sa fenêtre parente. Le script dessine les cadres de survol et de sélection avec des styles en ligne : ils vivent dans la page du projet, qui n'a pas nos classes Tailwind.
+- **Modification** : `dc-core::visual` lit la balise ouvrante à la position donnée et réécrit son `className` seulement s'il est une chaîne littérale (`"…"`, `{"…"}`, gabarit sans `${}`) ; sinon (expression, `clsx(…)`) refus expliqué et lien vers le code. Classe absente → `className="…"` ajouté ; liste vide → attribut retiré. Caractères pouvant sortir de la chaîne (`"`, `{`, `<`…) refusés. Positions en UTF-16 (JavaScript, Monaco).
+- **Écriture** par le modèle de l'éditeur (service de fichiers de VS Code) puis enregistrement : un onglet ouvert se met à jour, Ctrl+Z annule, les extensions voient le changement. Refus si le fichier a des modifications non enregistrées. Le diff (classes retirées / ajoutées) est affiché et validé avant toute écriture ; « Annuler la dernière écriture » rétablit les classes précédentes.
+- **Aperçu temporaire** : les classes sont appliquées dans la page avant écriture ; seules celles que Tailwind a déjà générées (déjà utilisées dans le projet) s'affichent, les autres après l'écriture (rechargement à chaud). Un élément produit par une boucle est signalé (×N) : la modification porte sur le modèle, donc sur toutes les occurrences.
+- Vérifié dans l'application (WebView2 + CDP, mode développement) sur un projet Vite 8 + React + Tailwind 4 : 9 éléments instrumentés ; sélection du titre → classes lues dans le source ; taille et marge modifiées, aperçu temporaire, écriture → fichier modifié et page mise à jour (48 px) ; annulation ; boucle (×3) ; expression refusée ; `className` ajouté sur un élément qui n'en avait pas ; fichier non enregistré dans l'éditeur → refus sans écriture ; reprise après rechargement de la fenêtre. Une fois sur deux lancements, le cadre s'est chargé avant que le serveur ne réponde (page d'erreur) : le panneau recharge maintenant le cadre une fois si le script de sélection ne s'est pas annoncé après 10 s. **Non vérifié** : build de production (CSP — `postMessage` n'en dépend pas, le cadre est autorisé par `frame-src`), pnpm/yarn, un vrai projet de taille réelle, Linux/macOS.
+
+![Éditeur visuel](images/m9-editeur-visuel.png)
 
 ## 12. Questions encore ouvertes
 

@@ -13,8 +13,10 @@ use std::time::Duration;
 
 use dc_core::detect::{self, ProjectInfo};
 use dc_core::preview::{LogStream, PreviewEvent, PreviewLog, PreviewStatus, strip_ansi};
-use dc_core::{IpcError, db, runs};
+use dc_core::{IpcError, db, runs, visual};
 use tauri::ipc::Channel;
+
+use super::process::{self, Group};
 
 const MAX_LOGS: usize = 500;
 
@@ -25,6 +27,7 @@ struct Shared {
     exit: Mutex<Option<Option<i32>>>,
     /// Arrêt demandé par l'utilisateur (le code de sortie n'a alors pas de sens).
     stopping: AtomicBool,
+    visual_unavailable: Option<String>,
     logs: Mutex<VecDeque<PreviewLog>>,
     channel: Mutex<Option<Channel<PreviewEvent>>>,
 }
@@ -69,6 +72,7 @@ impl Shared {
             running: exit.is_none(),
             exit_code: exit.flatten(),
             logs: self.logs.lock().unwrap().iter().cloned().collect(),
+            visual_unavailable: self.visual_unavailable.clone(),
         }
     }
 }
@@ -76,8 +80,7 @@ impl Shared {
 struct Running {
     shared: Arc<Shared>,
     child: Arc<Mutex<Child>>,
-    #[cfg(windows)]
-    job: Option<win32job::Job>,
+    group: Group,
 }
 
 #[derive(Default)]
@@ -96,12 +99,25 @@ impl PreviewState {
     pub fn start(&self, req: StartRequest<'_>) -> Result<PreviewStatus, IpcError> {
         self.stop();
         let port = free_port().map_err(|e| IpcError::new("preview.port", e))?;
-        let cmd = detect::preview_command(req.info, port).ok_or_else(|| {
-            IpcError::new(
-                "preview.unsupported",
-                "Aucun script « dev » dans le package.json de ce dossier.",
-            )
-        })?;
+        // Éditeur visuel : configuration Vite instrumentée, si le script `dev` le permet.
+        let mut visual_unavailable = visual::vite_unsupported_reason(req.info).map(str::to_owned);
+        let vite_config = if visual_unavailable.is_none() {
+            visual::install_vite(req.root)
+                .map_err(|e| {
+                    log::warn!("éditeur visuel : configuration non écrite : {e}");
+                    visual_unavailable = Some(format!("configuration non écrite : {e}"));
+                })
+                .ok()
+        } else {
+            None
+        };
+        let cmd =
+            detect::preview_command(req.info, port, vite_config.as_deref()).ok_or_else(|| {
+                IpcError::new(
+                    "preview.unsupported",
+                    "Aucun script « dev » dans le package.json de ce dossier.",
+                )
+            })?;
         let display = format!("{} {}", cmd.program, cmd.args.join(" "));
 
         let conn = db::open(&req.workspace_db, db::WORKSPACE)?;
@@ -117,20 +133,8 @@ impl PreviewState {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            // Groupe de processus propre, pour arrêter aussi les enfants.
-            command.process_group(0);
-        }
-        let mut child = match command.spawn() {
-            Ok(c) => c,
+        let (mut child, group) = match process::spawn(&mut command) {
+            Ok(p) => p.into_parts(),
             Err(e) => {
                 let _ = runs::finish(&conn, &run_id, None);
                 return Err(IpcError::new(
@@ -141,17 +145,13 @@ impl PreviewState {
         };
         log::info!("aperçu lancé (pid {}) : {display}", child.id());
 
-        #[cfg(windows)]
-        let job = bind_to_job(&child)
-            .map_err(|e| log::warn!("Job Object indisponible pour l'aperçu : {e}"))
-            .ok();
-
         let shared = Arc::new(Shared {
             run_id: run_id.clone(),
             command: display.clone(),
             url: Mutex::new(None),
             exit: Mutex::new(None),
             stopping: AtomicBool::new(false),
+            visual_unavailable,
             logs: Mutex::new(VecDeque::new()),
             channel: Mutex::new(Some(req.channel)),
         });
@@ -182,8 +182,7 @@ impl PreviewState {
         *self.0.lock().unwrap() = Some(Running {
             shared,
             child,
-            #[cfg(windows)]
-            job,
+            group,
         });
         Ok(status)
     }
@@ -198,16 +197,7 @@ impl PreviewState {
         }
         running.shared.stopping.store(true, Ordering::SeqCst);
         running.shared.system("Arrêt demandé.");
-        #[cfg(windows)]
-        drop(running.job); // kill-on-close : tout l'arbre de processus
-        let mut child = running.child.lock().unwrap();
-        #[cfg(unix)]
-        {
-            let _ = Command::new("kill")
-                .args(["-TERM", &format!("-{}", child.id())])
-                .status();
-        }
-        let _ = child.kill();
+        running.group.kill(&mut running.child.lock().unwrap());
     }
 
     /// Rebranche le flux d'événements (après un rechargement du WebView) et renvoie l'état.
@@ -283,17 +273,6 @@ fn watch(
             std::thread::sleep(Duration::from_millis(250));
         }
     });
-}
-
-#[cfg(windows)]
-fn bind_to_job(child: &Child) -> Result<win32job::Job, String> {
-    use std::os::windows::io::AsRawHandle;
-    let mut limits = win32job::ExtendedLimitInfo::new();
-    limits.limit_kill_on_job_close();
-    let job = win32job::Job::create_with_limit_info(&limits).map_err(|e| e.to_string())?;
-    job.assign_process(child.as_raw_handle() as isize)
-        .map_err(|e| e.to_string())?;
-    Ok(job)
 }
 
 fn free_port() -> Result<u16, String> {

@@ -5,6 +5,7 @@ mod state;
 use dc_core::Workspaces;
 use sidecars::ext_host::{self, ExtHostDirs, ExtHostState};
 use sidecars::preview::PreviewState;
+use sidecars::tests::TestsState;
 use state::CurrentWorkspace;
 use tauri::{Manager, RunEvent};
 
@@ -20,6 +21,7 @@ pub fn run() {
         .manage(ExtHostState::default())
         .manage(CurrentWorkspace::default())
         .manage(PreviewState::default())
+        .manage(TestsState::default())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
 
@@ -72,6 +74,13 @@ pub fn run() {
             commands::preview::preview_start,
             commands::preview::preview_stop,
             commands::preview::preview_attach,
+            commands::tests::tests_detect,
+            commands::tests::tests_run,
+            commands::tests::tests_stop,
+            commands::tests::tests_attach,
+            commands::visual::visual_locate,
+            commands::visual::visual_inspect,
+            commands::visual::visual_set_classes,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Design Code");
@@ -79,6 +88,7 @@ pub fn run() {
     app.run(|handle, event| {
         if let RunEvent::Exit = event {
             handle.state::<PreviewState>().stop();
+            handle.state::<TestsState>().stop();
             handle.state::<ExtHostState>().stop();
         }
     });
