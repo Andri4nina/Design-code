@@ -5,12 +5,14 @@
 //! dans `apps/desktop/src/ipc/generated/`.
 
 pub mod ai;
+pub mod ci;
 pub mod db;
 pub mod detect;
 pub mod error;
 pub mod ext_host;
 pub mod git;
 pub mod preview;
+pub mod quality;
 pub mod runs;
 pub mod scm;
 pub mod tasks;

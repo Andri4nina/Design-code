@@ -345,7 +345,7 @@ fn location_token(token: &str, root: &Path) -> Option<SourceLocation> {
 }
 
 /// Chemin relatif à `root` (séparateurs `/`), si `path` est dans le projet.
-fn relative_path(path: &str, root: &Path) -> Option<String> {
+pub(crate) fn relative_path(path: &str, root: &Path) -> Option<String> {
     let normalized = path.replace('\\', "/");
     let candidate = Path::new(&normalized);
     if !candidate.is_absolute() {

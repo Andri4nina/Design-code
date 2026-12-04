@@ -19,7 +19,32 @@ pub struct Secret {
 }
 
 fn entry(provider: &str) -> Result<Entry> {
-    Entry::new(SERVICE, &format!("ai:{provider}")).map_err(keyring_error)
+    account_entry(&format!("ai:{provider}"))
+}
+
+fn account_entry(account: &str) -> Result<Entry> {
+    Entry::new(SERVICE, account).map_err(keyring_error)
+}
+
+/// Jeton brut rangé sous `account` (ex. `ci:github`), `None` s'il n'y en a pas.
+pub fn get_token(account: &str) -> Result<Option<String>> {
+    match account_entry(account)?.get_password() {
+        Ok(raw) => Ok(Some(raw).filter(|t| !t.is_empty())),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(keyring_error(e)),
+    }
+}
+
+/// Enregistre (ou efface, si vide) le jeton rangé sous `account`.
+pub fn set_token(account: &str, token: &str) -> Result<()> {
+    let e = account_entry(account)?;
+    if token.trim().is_empty() {
+        return match e.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(err) => Err(keyring_error(err)),
+        };
+    }
+    e.set_password(token.trim()).map_err(keyring_error)
 }
 
 fn keyring_error(e: keyring::Error) -> CoreError {
