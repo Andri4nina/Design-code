@@ -1,0 +1,30 @@
+[package]
+name = "design-code"
+description = "Design Code — Code beyond boundaries."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+# Suffixe `_lib` nécessaire sous Windows (conflit de nom lib/bin, cargo#8519)
+name = "design_code_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+dc-core.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-log = "2"
+tauri-plugin-dialog = "2"
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+dunce.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# Job Object : les processus enfants (Extension Host…) meurent avec l'application, même en cas d'arrêt brutal
+win32job = "2"
