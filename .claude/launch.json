@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "desktop-web", "runtimeExecutable": "bun", "runtimeArgs": ["--cwd", "apps/desktop", "run", "dev"], "port": 1420 }
+    { "name": "desktop-web", "runtimeExecutable": "bun", "runtimeArgs": ["--cwd", "apps/desktop", "run", "dev"], "port": 1420 },
+    { "name": "website", "runtimeExecutable": "bun", "runtimeArgs": ["run", "--cwd", "apps/website", "dev", "--port", "3007"], "port": 3007 }
   ]
 }
