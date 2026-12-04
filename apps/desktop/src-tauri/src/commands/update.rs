@@ -14,6 +14,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::sidecars::ext_host::ExtHostState;
 use crate::sidecars::preview::PreviewState;
+use crate::sidecars::quality::QualityState;
 use crate::sidecars::tests::TestsState;
 
 /// Dernière mise à jour trouvée par `update_check`, installée par `update_install`.
@@ -24,6 +25,7 @@ pub struct UpdateState(Mutex<Option<Update>>);
 pub fn stop_sidecars(app: &AppHandle) {
     app.state::<PreviewState>().stop();
     app.state::<TestsState>().stop();
+    app.state::<QualityState>().stop();
     app.state::<ExtHostState>().stop();
 }
 

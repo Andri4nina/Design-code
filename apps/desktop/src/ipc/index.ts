@@ -9,6 +9,20 @@ import type { AiEvent } from "./generated/AiEvent";
 import type { AiModel } from "./generated/AiModel";
 import type { AiProvider } from "./generated/AiProvider";
 import type { AiToolCall } from "./generated/AiToolCall";
+import type { CiInfo } from "./generated/CiInfo";
+import type { CiJob } from "./generated/CiJob";
+import type { CiRepo } from "./generated/CiRepo";
+import type { CiRun } from "./generated/CiRun";
+import type { CiRuns } from "./generated/CiRuns";
+import type { CiStep } from "./generated/CiStep";
+import type { GeneratedWorkflow } from "./generated/GeneratedWorkflow";
+import type { IssueSeverity } from "./generated/IssueSeverity";
+import type { QualityAnalyzer } from "./generated/QualityAnalyzer";
+import type { QualityEvent } from "./generated/QualityEvent";
+import type { QualityIssue } from "./generated/QualityIssue";
+import type { QualityReport } from "./generated/QualityReport";
+import type { QualityStatusSnapshot } from "./generated/QualityStatusSnapshot";
+import type { QualityTarget } from "./generated/QualityTarget";
 import type { ChangeKind } from "./generated/ChangeKind";
 import type { ClassValue } from "./generated/ClassValue";
 import type { ElementSource } from "./generated/ElementSource";
@@ -46,6 +60,20 @@ import type { VisualTarget } from "./generated/VisualTarget";
 import type { Workspace } from "./generated/Workspace";
 
 export type {
+  CiInfo,
+  CiJob,
+  CiRepo,
+  CiRun,
+  CiRuns,
+  CiStep,
+  GeneratedWorkflow,
+  IssueSeverity,
+  QualityAnalyzer,
+  QualityEvent,
+  QualityIssue,
+  QualityReport,
+  QualityStatusSnapshot,
+  QualityTarget,
   UpdateInfo,
   UpdateProgress,
   AiAccess,
@@ -196,6 +224,31 @@ export const ipc = {
   aiCancel: (id: string) => invoke<void>("ai_cancel", { id }),
   /** Lance une commande dans le dossier ouvert (approuvé) : à n'appeler qu'après accord de l'utilisateur. */
   aiRunCommand: (command: string) => invoke<AiCommandOutput>("ai_run_command", { command }),
+
+  // Qualité du code : analyseurs du projet (ESLint, TypeScript, Clippy).
+  qualityDetect: () => invoke<QualityTarget[]>("quality_detect"),
+  /** Lance tous les analyseurs prêts ; le résultat arrive par `onEvent` (`finished`). */
+  qualityRun: (onEvent: (e: QualityEvent) => void) => {
+    const channel = new Channel<QualityEvent>();
+    channel.onmessage = onEvent;
+    return invoke<QualityStatusSnapshot>("quality_run", { channel });
+  },
+  qualityStop: () => invoke<void>("quality_stop"),
+  qualityAttach: (onEvent: (e: QualityEvent) => void) => {
+    const channel = new Channel<QualityEvent>();
+    channel.onmessage = onEvent;
+    return invoke<QualityStatusSnapshot | null>("quality_attach", { channel });
+  },
+
+  // CI/CD (GitHub Actions). Le jeton reste dans le trousseau : seul `hasToken` revient ici.
+  ciInfo: () => invoke<CiInfo>("ci_info"),
+  /** Jeton vide : efface. */
+  ciSetToken: (token: string) => invoke<void>("ci_set_token", { token }),
+  ciRuns: (branch: string | null = null) => invoke<CiRuns>("ci_runs", { branch }),
+  ciJobs: (runId: number) => invoke<CiJob[]>("ci_jobs", { runId }),
+  ciRerunFailed: (runId: number) => invoke<void>("ci_rerun_failed", { runId }),
+  ciJobLog: (jobId: number) => invoke<string>("ci_job_log", { jobId }),
+  ciWorkflow: () => invoke<GeneratedWorkflow>("ci_workflow"),
 
   // Mise à jour de l'application (installeurs signés, signature vérifiée côté Rust).
   /** `null` : l'application est à jour. */

@@ -24,6 +24,7 @@ pub fn run() {
         .manage(CurrentWorkspace::default())
         .manage(PreviewState::default())
         .manage(TestsState::default())
+        .manage(sidecars::quality::QualityState::default())
         .manage(commands::ai::AiState::default())
         .manage(commands::update::UpdateState::default())
         .setup(|app| {
@@ -82,6 +83,17 @@ pub fn run() {
             commands::tests::tests_run,
             commands::tests::tests_stop,
             commands::tests::tests_attach,
+            commands::quality::quality_detect,
+            commands::quality::quality_run,
+            commands::quality::quality_stop,
+            commands::quality::quality_attach,
+            commands::ci::ci_info,
+            commands::ci::ci_set_token,
+            commands::ci::ci_runs,
+            commands::ci::ci_jobs,
+            commands::ci::ci_rerun_failed,
+            commands::ci::ci_job_log,
+            commands::ci::ci_workflow,
             commands::visual::visual_locate,
             commands::visual::visual_inspect,
             commands::visual::visual_set_classes,
