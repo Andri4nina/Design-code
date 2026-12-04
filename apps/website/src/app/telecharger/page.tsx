@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Reveal } from "@/components/motion";
+import { HoverBar, Item, MaskLine, Reveal, Stagger } from "@/components/motion";
 import { DownloadGrid, ReleaseLine } from "@/components/downloads";
 import { JsonLd, SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { latestRelease } from "@/lib/releases";
@@ -70,13 +70,18 @@ export default function DownloadPage() {
       <main className="flex-1">
         <section className="border-b border-ink-800">
           <div className="mx-auto max-w-6xl px-6 pb-16 pt-20">
-            <Reveal>
-              <h1 className="font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">Télécharger Design Code</h1>
-              <p className="mt-6 max-w-2xl text-lg leading-relaxed text-ink-300 text-pretty">
+            <h1 className="font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+              <MaskLine delay={0.1}>Télécharger</MaskLine>
+              <MaskLine delay={0.22} className="text-signal-400">
+                Design Code
+              </MaskLine>
+            </h1>
+            <Stagger onLoad delay={0.4}>
+              <Item as="p" className="mt-6 max-w-2xl text-lg leading-relaxed text-ink-300 text-pretty">
                 Version bêta gratuite et open source (licence MIT), pour tester l&apos;IDE sur vos projets. Les installeurs ne
                 sont pas encore signés : suivez les indications ci-dessous au premier lancement.
-              </p>
-            </Reveal>
+              </Item>
+            </Stagger>
             <div className="mt-10 space-y-6">
               <Suspense fallback={<p className="text-ink-500">Recherche de la dernière version…</p>}>
                 <Downloads />
@@ -86,13 +91,20 @@ export default function DownloadPage() {
         </section>
 
         <section aria-labelledby="installation" className="mx-auto max-w-6xl px-6 py-16">
-          <h2 id="installation" className="font-display text-xs tracking-[0.25em] text-signal-400">
-            INSTALLATION
-          </h2>
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
+          <Reveal>
+            <h2 id="installation" className="font-display text-xs tracking-[0.25em] text-signal-400">
+              INSTALLATION
+            </h2>
+          </Reveal>
+          <Stagger stagger={0.1} className="mt-8 grid gap-6 md:grid-cols-3">
             {install.map((i) => (
-              <div key={i.os} className="rounded-xl border border-ink-800 p-6">
+              <Item
+                key={i.os}
+                lift={6}
+                className="group rounded-xl border border-ink-800 p-6 transition-colors duration-300 hover:border-ink-700 hover:bg-ink-900"
+              >
                 <h3 className="font-display text-sm font-medium">{i.os}</h3>
+                <HoverBar className="mt-3 w-8" />
                 <ol className="mt-3 list-decimal space-y-2 pl-4 text-sm leading-relaxed text-ink-300">
                   {i.steps.map((s) => (
                     <li key={s} className="break-words">
@@ -100,27 +112,34 @@ export default function DownloadPage() {
                     </li>
                   ))}
                 </ol>
-              </div>
+              </Item>
             ))}
-          </div>
+          </Stagger>
         </section>
 
         <section aria-labelledby="contenu" className="border-t border-ink-800 bg-ink-900">
           <div className="mx-auto max-w-6xl px-6 py-16">
-            <h2 id="contenu" className="font-display text-xs tracking-[0.25em] text-signal-400">
-              DANS LA BÊTA
-            </h2>
-            <ul className="mt-8 grid gap-px overflow-hidden rounded-xl border border-ink-800 bg-ink-800 sm:grid-cols-2 lg:grid-cols-3">
+            <Reveal>
+              <h2 id="contenu" className="font-display text-xs tracking-[0.25em] text-signal-400">
+                DANS LA BÊTA
+              </h2>
+            </Reveal>
+            <Stagger
+              as="ul"
+              stagger={0.07}
+              className="mt-8 grid gap-px overflow-hidden rounded-xl border border-ink-800 bg-ink-800 sm:grid-cols-2 lg:grid-cols-3"
+            >
               {status.map((s) => (
-                <li key={s.name} className="bg-ink-950 p-6">
+                <Item as="li" key={s.name} className="group bg-ink-950 p-6 transition-colors duration-300 hover:bg-ink-900">
                   <p className="flex items-center gap-2 font-display text-sm font-medium">
-                    <span className={`size-1.5 rounded-full ${s.ready ? "bg-signal-400" : "bg-ink-500"}`} aria-hidden />
+                    <span className={`size-1.5 rounded-full ${s.ready ? "motion-safe:animate-pulse bg-signal-400" : "bg-ink-500"}`} aria-hidden />
                     {s.name}
                   </p>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-300">{s.text}</p>
-                </li>
+                  <HoverBar className="mt-3 w-8" />
+                  <p className="mt-3 text-sm leading-relaxed text-ink-300">{s.text}</p>
+                </Item>
               ))}
-            </ul>
+            </Stagger>
             <p className="mt-8 max-w-2xl text-sm leading-relaxed text-ink-500">
               Pour l&apos;aperçu et les tests, Node.js (ou bun) et les dépendances du projet doivent être installés ; Git pour les
               branches des tâches. Un problème ? Ouvrez une issue sur{" "}
