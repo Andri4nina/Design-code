@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PressLink, SlideDownHeader } from "@/components/motion";
+import { LogoMark } from "@/components/logo-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { site } from "@/lib/site";
 
@@ -8,8 +9,8 @@ export function SiteHeader() {
   return (
     <SlideDownHeader className="sticky top-0 z-20 border-b border-ink-800 bg-ink-950/80 backdrop-blur">
       <nav aria-label="Navigation principale" className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-        <Link href="/" className="flex items-center gap-2.5 font-display text-sm tracking-[0.2em] text-ink-100">
-          <span className="size-2.5 bg-signal-400" aria-hidden />
+        <Link href="/" className="group flex items-center gap-2.5 font-display text-sm tracking-[0.2em] text-ink-100">
+          <LogoMark className="size-6 transition-transform duration-500 ease-out group-hover:-rotate-6 group-hover:scale-110" />
           DESIGN CODE
         </Link>
         <div className="flex items-center gap-6 text-sm text-ink-300">
@@ -40,7 +41,8 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-ink-800">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-10 text-sm text-ink-500 sm:flex-row sm:items-center sm:justify-between">
-        <p>
+        <p className="flex items-center gap-2">
+          <LogoMark className="size-5" />
           <span className="font-display tracking-[0.2em] text-ink-300">DESIGN CODE</span> — {site.tagline}
         </p>
         <nav aria-label="Liens du pied de page" className="flex gap-4">
