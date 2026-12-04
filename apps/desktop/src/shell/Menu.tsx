@@ -13,7 +13,7 @@ export function Menu({
   trigger: ReactNode;
   label: string;
   items: MenuItem[];
-  align?: "left" | "right";
+  align?: "left" | "right" | "up";
   header?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -49,8 +49,8 @@ export function Menu({
       {open && (
         <div
           role="menu"
-          className={`absolute top-full z-50 mt-1 min-w-56 overflow-hidden rounded-md border border-ink-700 bg-ink-900 py-1 shadow-xl shadow-black/40 ${
-            align === "right" ? "right-0" : "left-0"
+          className={`absolute z-50 min-w-56 overflow-hidden rounded-md border border-ink-700 bg-ink-900 py-1 shadow-xl shadow-black/40 ${
+            align === "up" ? "bottom-0 left-full ml-1" : align === "right" ? "top-full right-0 mt-1" : "top-full left-0 mt-1"
           }`}
         >
           {header}

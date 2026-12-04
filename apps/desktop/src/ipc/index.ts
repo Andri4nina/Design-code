@@ -2,6 +2,13 @@
 // Les types viennent de `./generated`, produits par `cargo test -p dc-core` : ne pas les écrire à la main.
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { AiAccess } from "./generated/AiAccess";
+import type { AiChatRequest } from "./generated/AiChatRequest";
+import type { AiCommandOutput } from "./generated/AiCommandOutput";
+import type { AiEvent } from "./generated/AiEvent";
+import type { AiModel } from "./generated/AiModel";
+import type { AiProvider } from "./generated/AiProvider";
+import type { AiToolCall } from "./generated/AiToolCall";
 import type { ChangeKind } from "./generated/ChangeKind";
 import type { ClassValue } from "./generated/ClassValue";
 import type { ElementSource } from "./generated/ElementSource";
@@ -37,6 +44,13 @@ import type { VisualTarget } from "./generated/VisualTarget";
 import type { Workspace } from "./generated/Workspace";
 
 export type {
+  AiAccess,
+  AiChatRequest,
+  AiCommandOutput,
+  AiEvent,
+  AiModel,
+  AiProvider,
+  AiToolCall,
   ChangeKind,
   ClassValue,
   ElementSource,
@@ -155,11 +169,29 @@ export const ipc = {
   scmDiscard: (paths: string[]) => invoke<void>("scm_discard", { paths }),
   /** Contenu du fichier au dernier commit ou dans l'index ; `null` s'il n'y existe pas. */
   scmShow: (path: string, rev: ScmRev) => invoke<string | null>("scm_show", { path, rev }),
+  /** Diff de l'index (tronqué), pour proposer un message de commit. */
+  scmDiffStaged: () => invoke<string>("scm_diff_staged"),
   scmCommit: (message: string) => invoke<ScmCommit>("scm_commit", { message }),
   scmLog: (limit = 30) => invoke<ScmCommit[]>("scm_log", { limit }),
   scmBranches: () => invoke<string[]>("scm_branches"),
   /** Bascule sur une branche locale existante (confirmer avant). */
   scmCheckout: (branch: string) => invoke<void>("scm_checkout", { branch }),
+
+  // Agent IA. Les clés restent dans le trousseau du système : seul `hasKey` revient ici.
+  aiProviders: () => invoke<AiProvider[]>("ai_providers"),
+  /** Clé vide : efface. `baseUrl` seulement pour le fournisseur « custom ». */
+  aiSetKey: (provider: string, key: string | null, baseUrl: string | null = null) =>
+    invoke<void>("ai_set_key", { provider, key, baseUrl }),
+  aiModels: (provider: string) => invoke<AiModel[]>("ai_models", { provider }),
+  /** Réponse en streaming ; se termine par l'événement `done` (aussi après `aiCancel`). */
+  aiChat: (request: AiChatRequest, onEvent: (e: AiEvent) => void) => {
+    const channel = new Channel<AiEvent>();
+    channel.onmessage = onEvent;
+    return invoke<void>("ai_chat", { request, channel });
+  },
+  aiCancel: (id: string) => invoke<void>("ai_cancel", { id }),
+  /** Lance une commande dans le dossier ouvert (approuvé) : à n'appeler qu'après accord de l'utilisateur. */
+  aiRunCommand: (command: string) => invoke<AiCommandOutput>("ai_run_command", { command }),
 };
 
 /** Message lisible d'une erreur quelconque (commande Rust, exception JS…). */

@@ -25,3 +25,10 @@ export async function setTrust(id: string, trusted: boolean) {
   await ipc.workspaceSetTrust(id, trusted);
   location.reload();
 }
+
+/** Ouvre une page web dans le navigateur du système (https uniquement, cf. capabilities). */
+export async function openExternal(url: string) {
+  if (!url.startsWith("https://")) return;
+  const { openUrl } = await import("@tauri-apps/plugin-opener");
+  await openUrl(url);
+}

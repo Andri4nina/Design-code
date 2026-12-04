@@ -3,7 +3,7 @@ resolver = "3"
 members = ["apps/desktop/src-tauri", "crates/*"]
 
 [workspace.package]
-version = "0.14.0"
+version = "0.15.0"
 edition = "2024"
 license = "MIT"
 authors = ["Andri4nina"]
@@ -20,6 +20,8 @@ ts-rs = { version = "12", features = ["serde-json-impl"] }
 dunce = "1"
 quick-xml = "0.42"
 tempfile = "3"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "http2"] }
+keyring = "4"
 
 # https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
