@@ -107,6 +107,9 @@ jobs:
           mkdir release
           find dist -type f -exec mv {} release/ \;
           cd release
+          # GitHub remplace les espaces des noms de fichiers par des points : SHA256SUMS.txt
+          # doit donner les mêmes noms que les fichiers téléchargés.
+          for f in *\ *; do [ -e "$f" ] && mv "$f" "${f// /.}"; done
           ls -la
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
