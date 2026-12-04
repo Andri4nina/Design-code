@@ -16,6 +16,8 @@ rusqlite.workspace = true
 ts-rs.workspace = true
 dunce.workspace = true
 quick-xml.workspace = true
+reqwest.workspace = true
+keyring.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

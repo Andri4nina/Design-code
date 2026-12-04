@@ -1,6 +1,7 @@
 //! Commandes exposées au WebView. Aucune logique métier ici : elle vit dans `dc-core`.
 //! Toutes les erreurs sont des `IpcError` (`{ code, message }`).
 
+pub mod ai;
 pub mod preview;
 pub mod scm;
 pub mod tasks;

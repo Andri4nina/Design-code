@@ -14,6 +14,7 @@ const monacoPackages = Object.keys(pkg.dependencies).filter(
 
 export default defineConfig(() => ({
   plugins: [react(), tailwindcss()],
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
 
   // monaco-vscode-api charge workers et assets via `new URL(..., import.meta.url)` :
   // ces paquets ne doivent pas être pré-optimisés (les chemins relatifs seraient cassés).

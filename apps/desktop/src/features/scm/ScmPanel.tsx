@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { Minus, Plus, Undo2 } from "lucide-react";
+import { LoaderCircle, Minus, Plus, Sparkles, Undo2 } from "lucide-react";
 
-import { ipc, type ChangeKind, type ScmChange } from "../../ipc";
+import { errorMessage, ipc, type ChangeKind, type ScmChange } from "../../ipc";
+import { complete } from "../ai/conversation";
 import { SectionLabel } from "../../shell/ui";
 import type { ScmState } from "./useScm";
 
@@ -42,6 +43,7 @@ export function ScmPanel({
   const { status, notRepo, error, busy, act } = scm;
   const [message, setMessage] = useState("");
   const [branches, setBranches] = useState<string[]>([]);
+  const [drafting, setDrafting] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const head = status?.head;
   const branch = status?.branch;
 
@@ -71,6 +73,26 @@ export function ScmPanel({
   const commit = async () => {
     if (await act(() => ipc.scmCommit(message))) setMessage("");
   };
+  /** Propose un message à partir du diff indexé, dans le style des derniers commits. */
+  const draftMessage = async () => {
+    setDrafting({ busy: true, error: null });
+    try {
+      const [diff, log] = await Promise.all([ipc.scmDiffStaged(), ipc.scmLog(8).catch(() => [])]);
+      const examples = log.map((c) => `- ${c.subject}`).join("\n");
+      const text = await complete(
+        "commit",
+        "Tu rédiges des messages de commit Git. Réponds uniquement avec le message, sans guillemets ni bloc de code : une ligne de résumé de 72 caractères au plus, puis éventuellement une ligne vide et quelques puces. Suis la langue et le format des commits récents du dépôt (par exemple « feat: … »). N'ajoute aucune signature ni mention d'IA.",
+        `Commits récents :\n${examples || "(aucun)"}\n\nModifications indexées :\n${diff}`,
+      );
+      const clean = text.replace(/^```[a-z]*\n?|```$/g, "").trim();
+      if (!clean) throw new Error("Le modèle n'a rien proposé.");
+      setMessage(clean);
+      setDrafting({ busy: false, error: null });
+    } catch (e) {
+      setDrafting({ busy: false, error: errorMessage(e) });
+    }
+  };
+
   const discard = async (paths: string[]) => {
     const what = paths.length === 1 ? `« ${paths[0]} »` : `${paths.length} fichiers`;
     const yes = await ask(`Annuler les modifications de ${what} ? Elles seront perdues définitivement.`, {
@@ -212,6 +234,17 @@ export function ScmPanel({
           aria-label="Message du commit"
           className="w-full resize-y rounded-sm border border-ink-800 bg-ink-950 px-gutter-xs py-1 font-mono text-code-sm text-ink-100 placeholder:text-ink-500 focus:border-signal-400/60 focus:outline-none"
         />
+        <button
+          type="button"
+          disabled={staged.length === 0 || drafting.busy}
+          onClick={() => void draftMessage()}
+          title={staged.length === 0 ? "Ajoutez d'abord des fichiers à l'index (+)" : "Rédiger le message avec le modèle « Messages de commit »"}
+          className="inline-flex w-full items-center justify-center gap-gutter-xs rounded border border-ink-700 py-1 text-label-sm text-ink-300 transition-colors duration-100 hover:bg-ink-800 hover:text-ink-100 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {drafting.busy ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <Sparkles className="size-3.5 text-signal-400" aria-hidden />}
+          {drafting.busy ? "Rédaction…" : "Rédiger avec l'IA"}
+        </button>
+        {drafting.error && <p className="text-body-sm text-flare-400">{drafting.error}</p>}
         <button
           type="button"
           disabled={!canCommit}

@@ -79,6 +79,12 @@ pub async fn scm_show(
     blocking(&current, move |root| scm::show(&root, &path, rev)).await
 }
 
+/// Diff indexé (texte), pour que l'IA propose un message de commit.
+#[tauri::command]
+pub async fn scm_diff_staged(current: State<'_, CurrentWorkspace>) -> Result<String, IpcError> {
+    blocking(&current, |root| scm::diff_staged(&root, 40_000)).await
+}
+
 #[tauri::command]
 pub async fn scm_commit(
     current: State<'_, CurrentWorkspace>,
