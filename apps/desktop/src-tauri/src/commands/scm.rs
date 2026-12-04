@@ -94,3 +94,17 @@ pub async fn scm_log(
 ) -> Result<Vec<ScmCommit>, IpcError> {
     blocking(&current, move |root| scm::log(&root, limit.unwrap_or(30))).await
 }
+
+#[tauri::command]
+pub async fn scm_branches(current: State<'_, CurrentWorkspace>) -> Result<Vec<String>, IpcError> {
+    blocking(&current, |root| scm::branches(&root)).await
+}
+
+/// Bascule sur une branche locale (l'interface demande confirmation avant).
+#[tauri::command]
+pub async fn scm_checkout(
+    current: State<'_, CurrentWorkspace>,
+    branch: String,
+) -> Result<(), IpcError> {
+    blocking(&current, move |root| scm::checkout(&root, &branch)).await
+}

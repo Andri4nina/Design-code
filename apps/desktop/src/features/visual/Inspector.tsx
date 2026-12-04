@@ -97,7 +97,7 @@ export function Inspector({
     info && onOpen(info.uri, { selection: { startLineNumber: info.target.line, startColumn: info.target.column } });
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-ink-800 bg-ink-950 text-xs">
+    <aside aria-label="Inspecteur" className="flex w-80 shrink-0 flex-col border-l border-ink-800 bg-ink-900 text-body-sm">
       <div className="flex items-center gap-2 border-b border-ink-800 px-3 py-2">
         <span className="font-mono text-signal-400">&lt;{element.tag}&gt;</span>
         {element.instances > 1 && (
