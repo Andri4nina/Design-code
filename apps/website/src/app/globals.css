@@ -2,7 +2,8 @@
 
 /* Design tokens Tailwind uniquement — aucun CSS pur dans le projet. */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-manrope);
+  --font-display: var(--font-unbounded);
   --font-mono: var(--font-geist-mono);
 }
 

@@ -73,7 +73,7 @@ export default function Home() {
                 <span className="size-1.5 animate-pulse rounded-full bg-flare-400" aria-hidden />
                 Bêta publique — Windows, macOS, Linux
               </Item>
-              <h1 className="text-5xl font-semibold leading-[1.02] tracking-tight text-balance sm:text-7xl">
+              <h1 className="font-display text-5xl font-semibold leading-[1.05] tracking-tight text-balance sm:text-6xl xl:text-7xl">
                 <MaskLine delay={0.25}>Code beyond</MaskLine>
                 <MaskLine delay={0.4} className="text-signal-400">
                   boundaries.
@@ -139,8 +139,8 @@ export default function Home() {
         {/* Modules */}
         <section id="modules" className="mx-auto max-w-6xl scroll-mt-14 px-6 py-24">
           <Reveal>
-            <h2 className="font-mono text-xs tracking-[0.25em] text-signal-400">MODULES</h2>
-            <p className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-balance">
+            <h2 className="font-display text-xs tracking-[0.25em] text-signal-400">MODULES</h2>
+            <p className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance">
               Concevoir, coder, tester, analyser et déployer sans changer d&apos;application.
             </p>
           </Reveal>
@@ -159,7 +159,7 @@ export default function Home() {
                     {m.beta ? "dans la bêta" : "à venir"}
                   </span>
                 </span>
-                <h3 className="mt-4 font-medium text-ink-100">{m.name}</h3>
+                <h3 className="mt-4 font-display text-sm font-medium text-ink-100">{m.name}</h3>
                 <HoverBar className="mt-3 w-10" />
                 <p className="mt-3 text-sm leading-relaxed text-ink-300">{m.text}</p>
               </Item>
@@ -171,8 +171,8 @@ export default function Home() {
         <section id="workflow" className="scroll-mt-14 border-y border-ink-800 bg-ink-900">
           <div className="mx-auto max-w-6xl px-6 py-24">
             <Reveal>
-              <h2 className="font-mono text-xs tracking-[0.25em] text-signal-400">WORKFLOW</h2>
-              <p className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-balance">
+              <h2 className="font-display text-xs tracking-[0.25em] text-signal-400">WORKFLOW</h2>
+              <p className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance">
                 Une tâche, une traçabilité complète.
               </p>
             </Reveal>
@@ -193,8 +193,8 @@ export default function Home() {
         {/* Téléchargement : uniquement les fichiers réellement publiés sur GitHub Releases */}
         <section id="download" className="mx-auto max-w-6xl scroll-mt-14 px-6 py-24">
           <Reveal>
-            <h2 className="font-mono text-xs tracking-[0.25em] text-signal-400">TÉLÉCHARGEMENT</h2>
-            <p className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight">Testez la bêta sur votre système.</p>
+            <h2 className="font-display text-xs tracking-[0.25em] text-signal-400">TÉLÉCHARGEMENT</h2>
+            <p className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight">Testez la bêta sur votre système.</p>
           </Reveal>
           <div className="mt-6 space-y-8">
             <Suspense fallback={<p className="text-ink-500">Recherche de la dernière version…</p>}>

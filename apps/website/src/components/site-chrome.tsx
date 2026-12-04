@@ -7,7 +7,7 @@ export function SiteHeader() {
   return (
     <SlideDownHeader className="sticky top-0 z-20 border-b border-ink-800 bg-ink-950/80 backdrop-blur">
       <nav aria-label="Navigation principale" className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-        <Link href="/" className="flex items-center gap-2.5 font-mono text-sm tracking-[0.2em] text-ink-100">
+        <Link href="/" className="flex items-center gap-2.5 font-display text-sm tracking-[0.2em] text-ink-100">
           <span className="size-2.5 bg-signal-400" aria-hidden />
           DESIGN CODE
         </Link>
@@ -39,7 +39,7 @@ export function SiteFooter() {
     <footer className="border-t border-ink-800">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-10 text-sm text-ink-500 sm:flex-row sm:items-center sm:justify-between">
         <p>
-          <span className="font-mono tracking-[0.2em] text-ink-300">DESIGN CODE</span> — {site.tagline}
+          <span className="font-display tracking-[0.2em] text-ink-300">DESIGN CODE</span> — {site.tagline}
         </p>
         <nav aria-label="Liens du pied de page" className="flex gap-4">
           <Link href="/telecharger" className="transition-colors hover:text-ink-100">

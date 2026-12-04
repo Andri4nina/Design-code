@@ -23,7 +23,7 @@ export function DownloadGrid({ release }: { release: Release | null }) {
             key={p.id}
             className="group flex flex-col rounded-xl border border-ink-800 p-6 transition-colors duration-300 hover:border-ink-700 hover:bg-ink-900"
           >
-            <h3 className="font-medium">{platformName[p.id]}</h3>
+            <h3 className="font-display text-sm font-medium">{platformName[p.id]}</h3>
             <p className="mt-1 text-xs text-ink-500">{p.requirement}</p>
             <HoverBar className="mt-5 w-8" />
             {files.length === 0 ? (
