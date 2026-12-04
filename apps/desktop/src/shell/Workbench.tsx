@@ -13,12 +13,13 @@ import { PreviewPanel } from "../features/preview/PreviewPanel";
 import { SearchPanel } from "../features/search/SearchPanel";
 import { TaskBoard } from "../features/tasks/TaskBoard";
 import { TerminalPanel } from "../features/terminal/TerminalPanel";
+import { TestsPanel } from "../features/tests/TestsPanel";
 import { errorMessage, type ExtHostInfo, type Workspace } from "../ipc";
 import { Button, Logo, Tag } from "./ui";
 
 type SideView = "explorer" | "search";
-/** Zone centrale : éditeur, tâches ou aperçu (l'éditeur et l'aperçu restent montés). */
-type CenterView = "editor" | "tasks" | "preview";
+/** Zone centrale : éditeur, tâches, aperçu ou tests (tous montés sauf les tâches). */
+type CenterView = "editor" | "tasks" | "preview" | "tests";
 
 /** Raccourcis globaux, interceptés avant l'éditeur et le terminal. */
 type Shortcut = { match: (e: KeyboardEvent) => boolean; run: () => void };
@@ -79,6 +80,11 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       id: "dc.preview",
       label: "Afficher / masquer l'aperçu web",
       run: () => setCenter((c) => (c === "preview" ? "editor" : "preview")),
+    },
+    {
+      id: "dc.tests",
+      label: "Afficher / masquer les tests",
+      run: () => setCenter((c) => (c === "tests" ? "editor" : "tests")),
     },
     { id: "dc.terminal", label: "Afficher / masquer le terminal (Ctrl+`)", run: () => setTerminalOpen((o) => !o) },
     { id: "dc.save", label: "Enregistrer le fichier (Ctrl+S)", run: () => tabs.save() },
@@ -174,6 +180,13 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
               >
                 Aperçu
               </Button>
+              <Button
+                onClick={() => setCenter((c) => (c === "tests" ? "editor" : "tests"))}
+                variant={center === "tests" ? "primary" : "ghost"}
+                title="Tests du projet (Vitest, Jest, bun test, cargo test)"
+              >
+                Tests
+              </Button>
               <Button onClick={() => setTerminalOpen((o) => !o)} title="Afficher / masquer le terminal (Ctrl+`)">
                 Terminal
               </Button>
@@ -237,7 +250,16 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
             </div>
             {/* Toujours monté : le serveur et ses journaux restent quand on revient à l'éditeur. */}
             <div className={center === "preview" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-              <PreviewPanel trusted={workspace.trusted} visible={center === "preview"} onError={onError} />
+              <PreviewPanel root={session.root} trusted={workspace.trusted} visible={center === "preview"} onOpen={openFile} onError={onError} />
+            </div>
+            <div className={center === "tests" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <TestsPanel
+                root={session.root}
+                trusted={workspace.trusted}
+                visible={center === "tests"}
+                onOpen={openFile}
+                onError={onError}
+              />
             </div>
             {center === "tasks" && (
               <TaskBoard

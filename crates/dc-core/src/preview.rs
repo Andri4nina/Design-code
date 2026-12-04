@@ -47,6 +47,8 @@ pub struct PreviewStatus {
     pub exit_code: Option<i32>,
     /// Dernières lignes de sortie (500 au plus).
     pub logs: Vec<PreviewLog>,
+    /// Éditeur visuel : `None` s'il est actif, sinon la raison de son absence.
+    pub visual_unavailable: Option<String>,
 }
 
 /// Retire les séquences d'échappement ANSI (couleurs, effacement) d'une ligne.

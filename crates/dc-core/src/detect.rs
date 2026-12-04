@@ -157,16 +157,25 @@ fn package_manager(root: &Path, manifest: &Value) -> PackageManager {
 }
 
 /// Commande d'aperçu pour `port` (`None` si le projet n'a pas de script `dev`).
-pub fn preview_command(info: &ProjectInfo, port: u16) -> Option<PreviewCommand> {
+///
+/// `vite_config` : configuration Vite à imposer (`--config`), pour l'éditeur visuel.
+pub fn preview_command(
+    info: &ProjectInfo,
+    port: u16,
+    vite_config: Option<&str>,
+) -> Option<PreviewCommand> {
     info.dev_script.as_ref()?;
     let pm = info.package_manager?;
     let port = port.to_string();
     let (extra, port_enforced): (Vec<&str>, bool) = match info.framework? {
         // Hôte IPv4 explicite : « localhost » peut ne résoudre qu'en ::1 avec Node récent.
-        Framework::Vite => (
-            vec!["--port", &port, "--strictPort", "--host", "127.0.0.1"],
-            true,
-        ),
+        Framework::Vite => {
+            let mut extra = vec!["--port", &port, "--strictPort", "--host", "127.0.0.1"];
+            if let Some(config) = vite_config {
+                extra.extend(["--config", config]);
+            }
+            (extra, true)
+        }
         Framework::Next => (vec!["-p", &port, "-H", "127.0.0.1"], true),
         Framework::Other => (vec![], false),
     };
@@ -222,7 +231,7 @@ mod tests {
         let info = detect(d.path()).unwrap();
         assert_eq!(info.framework, None);
         assert!(!info.can_preview());
-        assert_eq!(preview_command(&info, 4000), None);
+        assert_eq!(preview_command(&info, 4000, None), None);
     }
 
     #[test]
@@ -239,7 +248,7 @@ mod tests {
         assert_eq!(info.package_manager, Some(PackageManager::Bun));
         assert_eq!(info.command.as_deref(), Some("bun run dev"));
         assert!(info.needs_install);
-        let cmd = preview_command(&info, 4100).unwrap();
+        let cmd = preview_command(&info, 4100, None).unwrap();
         assert_eq!(cmd.program, "bun");
         assert_eq!(
             cmd.args,
@@ -267,7 +276,7 @@ mod tests {
         ]);
         let info = detect(d.path()).unwrap();
         assert_eq!(info.framework, Some(Framework::Next));
-        let cmd = preview_command(&info, 3100).unwrap();
+        let cmd = preview_command(&info, 3100, None).unwrap();
         assert_eq!(
             cmd.args,
             ["run", "dev", "--", "-p", "3100", "-H", "127.0.0.1"]
@@ -284,7 +293,7 @@ mod tests {
         let info = detect(d.path()).unwrap();
         assert_eq!(info.framework, Some(Framework::Other));
         assert_eq!(info.package_manager, Some(PackageManager::Pnpm));
-        let cmd = preview_command(&info, 4000).unwrap();
+        let cmd = preview_command(&info, 4000, None).unwrap();
         assert_eq!(cmd.args, ["run", "dev"]);
         assert!(!cmd.port_enforced);
     }

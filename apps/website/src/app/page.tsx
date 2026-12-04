@@ -1,26 +1,21 @@
 import Link from "next/link";
-import {
-  HoverArrow,
-  HoverBar,
-  Item,
-  MaskLine,
-  PressLink,
-  Reveal,
-  ResizingSelection,
-  SlideDownHeader,
-  Stagger,
-} from "@/components/motion";
+import { Suspense } from "react";
+import { DownloadGrid, ReleaseLine } from "@/components/downloads";
+import { HoverArrow, HoverBar, Item, MaskLine, PressLink, Reveal, ResizingSelection, Stagger } from "@/components/motion";
+import { JsonLd, SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { latestRelease } from "@/lib/releases";
 import { site } from "@/lib/site";
 
+/** Modules : `beta` = présent dans la version téléchargeable, sinon prévu. */
 const modules = [
-  { code: "01", name: "Visual Preview", text: "Détection du langage, du framework et de la commande de démarrage. Le preview se lance seul." },
-  { code: "02", name: "Visual Editor", text: "Sélectionner, déplacer, redimensionner dans le preview — chaque changement devient un diff du vrai code source." },
-  { code: "03", name: "AI Workspace", text: "Un agent qui comprend le projet, multi-fournisseurs, sous votre contrôle et avec validation des modifications." },
-  { code: "04", name: "Task Manager", text: "Kanban, liste, calendrier, timeline. Start Task relie la tâche aux fichiers, à la branche et aux tests." },
-  { code: "05", name: "Code Quality", text: "Analyse locale immédiate et résultats SonarQube : bugs, vulnérabilités, dette, Quality Gates." },
-  { code: "06", name: "Testing", text: "Vitest, Jest, Pytest, Cargo Test, JUnit… exécution, couverture et stack traces cliquables." },
-  { code: "07", name: "AutoDevOps", text: "Pipelines CI/CD construits visuellement, synchronisés avec le YAML réel, validés avant écriture." },
-  { code: "08", name: "Extensions", text: "Objectif : compatibilité avec l'écosystème d'extensions VS Code via un véritable Extension Host." },
+  { code: "01", name: "Visual Preview", beta: true, text: "Détection du framework (Vite, Next.js) et de la commande de démarrage. Le preview se lance dans l'IDE." },
+  { code: "02", name: "Visual Editor", beta: true, text: "Sélectionner un élément dans le preview et modifier ses classes Tailwind : chaque changement devient un diff du vrai code source." },
+  { code: "03", name: "AI Workspace", beta: false, text: "Un agent qui comprend le projet, multi-fournisseurs, sous votre contrôle et avec validation des modifications." },
+  { code: "04", name: "Task Manager", beta: true, text: "Tableau Kanban. Start Task relie la tâche aux fichiers et crée sa branche Git." },
+  { code: "05", name: "Code Quality", beta: false, text: "Analyse locale immédiate et résultats SonarQube : bugs, vulnérabilités, dette, Quality Gates." },
+  { code: "06", name: "Testing", beta: true, text: "Vitest, Jest, bun test, cargo test : résultats par fichier et ligne en cause cliquable." },
+  { code: "07", name: "AutoDevOps", beta: false, text: "Pipelines CI/CD construits visuellement, synchronisés avec le YAML réel, validés avant écriture." },
+  { code: "08", name: "Extensions", beta: true, text: "Un véritable Extension Host (serveur VSCodium) : extensions Open VSX et fichiers .vsix." },
 ];
 
 const flow = [
@@ -35,45 +30,35 @@ const flow = [
   "Revue",
 ];
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: site.name,
-  description: site.description,
-  url: site.url,
-  applicationCategory: "DeveloperApplication",
-  operatingSystem: "Windows, macOS, Linux",
-  license: "https://opensource.org/licenses/MIT",
-  codeRepository: site.repository,
-};
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: site.name,
+    url: site.url,
+    inLanguage: "fr-FR",
+    description: site.description,
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: site.name,
+    description: site.description,
+    url: site.url,
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Windows, macOS, Linux",
+    license: "https://opensource.org/licenses/MIT",
+    codeRepository: site.repository,
+    downloadUrl: `${site.url}/telecharger`,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+  },
+];
 
 export default function Home() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-      />
-
-      <SlideDownHeader className="sticky top-0 z-20 border-b border-ink-800 bg-ink-950/80 backdrop-blur">
-        <nav className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-          <Link href="/" className="flex items-center gap-2.5 font-mono text-sm tracking-[0.2em] text-ink-100">
-            <span className="size-2.5 bg-signal-400" aria-hidden />
-            DESIGN CODE
-          </Link>
-          <div className="flex items-center gap-6 text-sm text-ink-300">
-            <a href="#modules" className="hidden transition-colors hover:text-ink-100 sm:inline">Modules</a>
-            <a href="#workflow" className="hidden transition-colors hover:text-ink-100 sm:inline">Workflow</a>
-            <a href="#download" className="hidden transition-colors hover:text-ink-100 sm:inline">Téléchargement</a>
-            <PressLink
-              href={site.repository}
-              className="rounded-md border border-ink-700 px-3 py-1.5 text-ink-100 transition-colors hover:border-signal-400 hover:text-signal-300"
-            >
-              GitHub
-            </PressLink>
-          </div>
-        </nav>
-      </SlideDownHeader>
+      <JsonLd data={jsonLd} />
+      <SiteHeader />
 
       <main className="flex-1">
         {/* Hero */}
@@ -86,9 +71,9 @@ export default function Home() {
             <Stagger onLoad stagger={0.12} delay={0.15}>
               <Item as="p" className="mb-6 inline-flex items-center gap-2 rounded-full border border-ink-700 bg-ink-900 px-3 py-1 font-mono text-xs text-ink-300">
                 <span className="size-1.5 animate-pulse rounded-full bg-flare-400" aria-hidden />
-                En développement — version 0
+                Bêta publique — Windows, macOS, Linux
               </Item>
-              <h1 className="text-5xl font-semibold leading-[1.02] tracking-tight text-balance sm:text-7xl">
+              <h1 className="font-display text-5xl font-semibold leading-[1.05] tracking-tight text-balance sm:text-6xl xl:text-7xl">
                 <MaskLine delay={0.25}>Code beyond</MaskLine>
                 <MaskLine delay={0.4} className="text-signal-400">
                   boundaries.
@@ -99,11 +84,17 @@ export default function Home() {
               </Item>
               <Item className="mt-10 flex flex-wrap gap-3">
                 <PressLink
-                  href={site.repository}
+                  href="/telecharger"
                   className="group inline-flex items-center gap-2 rounded-md bg-signal-400 px-5 py-2.5 text-sm font-medium text-ink-950 transition-colors hover:bg-signal-300"
                 >
-                  Suivre le projet sur GitHub
+                  Télécharger la bêta
                   <HoverArrow />
+                </PressLink>
+                <PressLink
+                  href={site.repository}
+                  className="rounded-md border border-ink-700 px-5 py-2.5 text-sm text-ink-100 transition-colors hover:border-ink-500"
+                >
+                  Code source sur GitHub
                 </PressLink>
                 <PressLink
                   href="#modules"
@@ -148,8 +139,8 @@ export default function Home() {
         {/* Modules */}
         <section id="modules" className="mx-auto max-w-6xl scroll-mt-14 px-6 py-24">
           <Reveal>
-            <h2 className="font-mono text-xs tracking-[0.25em] text-signal-400">MODULES</h2>
-            <p className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-balance">
+            <h2 className="font-display text-xs tracking-[0.25em] text-signal-400">MODULES</h2>
+            <p className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance">
               Concevoir, coder, tester, analyser et déployer sans changer d&apos;application.
             </p>
           </Reveal>
@@ -162,9 +153,13 @@ export default function Home() {
               <Item as="li" key={m.code} className="group bg-ink-950 p-6 transition-colors duration-300 hover:bg-ink-900">
                 <span className="flex items-center justify-between font-mono text-xs text-ink-500 transition-colors group-hover:text-signal-400">
                   {m.code}
-                  <HoverArrow />
+                  <span
+                    className={`rounded border px-1.5 py-0.5 text-[10px] ${m.beta ? "border-signal-400/40 text-signal-400" : "border-ink-700 text-ink-500"}`}
+                  >
+                    {m.beta ? "dans la bêta" : "à venir"}
+                  </span>
                 </span>
-                <h3 className="mt-4 font-medium text-ink-100">{m.name}</h3>
+                <h3 className="mt-4 font-display text-sm font-medium text-ink-100">{m.name}</h3>
                 <HoverBar className="mt-3 w-10" />
                 <p className="mt-3 text-sm leading-relaxed text-ink-300">{m.text}</p>
               </Item>
@@ -176,8 +171,8 @@ export default function Home() {
         <section id="workflow" className="scroll-mt-14 border-y border-ink-800 bg-ink-900">
           <div className="mx-auto max-w-6xl px-6 py-24">
             <Reveal>
-              <h2 className="font-mono text-xs tracking-[0.25em] text-signal-400">WORKFLOW</h2>
-              <p className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-balance">
+              <h2 className="font-display text-xs tracking-[0.25em] text-signal-400">WORKFLOW</h2>
+              <p className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance">
                 Une tâche, une traçabilité complète.
               </p>
             </Reveal>
@@ -195,52 +190,34 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Téléchargement — aucun lien tant qu'aucun binaire n'est publié */}
+        {/* Téléchargement : uniquement les fichiers réellement publiés sur GitHub Releases */}
         <section id="download" className="mx-auto max-w-6xl scroll-mt-14 px-6 py-24">
           <Reveal>
-          <h2 className="font-mono text-xs tracking-[0.25em] text-signal-400">TÉLÉCHARGEMENT</h2>
-          <p className="mt-4 max-w-2xl text-3xl font-semibold tracking-tight">
-            Aucune version publiée pour l&apos;instant.
-          </p>
-          <p className="mt-4 max-w-2xl text-ink-300">
-            Les installateurs apparaîtront ici dès qu&apos;une première version sera publiée sur GitHub Releases.
-          </p>
+            <h2 className="font-display text-xs tracking-[0.25em] text-signal-400">TÉLÉCHARGEMENT</h2>
+            <p className="mt-4 max-w-2xl font-display text-3xl font-semibold tracking-tight">Testez la bêta sur votre système.</p>
           </Reveal>
-          <Stagger as="ul" stagger={0.1} className="mt-10 grid gap-4 sm:grid-cols-3">
-            {[
-              { os: "Windows", formats: ".exe · x64 · ARM64" },
-              { os: "macOS", formats: ".dmg · Apple Silicon · Intel" },
-              { os: "Linux", formats: "AppImage · .deb · .rpm" },
-            ].map((p) => (
-              <Item
-                as="li"
-                lift={6}
-                key={p.os}
-                className="group rounded-xl border border-ink-800 p-6 transition-colors duration-300 hover:border-ink-700 hover:bg-ink-900"
-              >
-                <h3 className="font-medium">{p.os}</h3>
-                <p className="mt-1 font-mono text-xs text-ink-500">{p.formats}</p>
-                <HoverBar className="mt-5 w-8" />
-                <p className="mt-3 text-sm text-ink-300">Bientôt disponible</p>
-              </Item>
-            ))}
-          </Stagger>
+          <div className="mt-6 space-y-8">
+            <Suspense fallback={<p className="text-ink-500">Recherche de la dernière version…</p>}>
+              <LatestDownloads />
+            </Suspense>
+            <Link href="/telecharger" className="group inline-flex items-center gap-2 text-sm text-signal-400 hover:text-signal-300">
+              Instructions d&apos;installation et contenu de la bêta <HoverArrow />
+            </Link>
+          </div>
         </section>
       </main>
 
-      <footer className="border-t border-ink-800">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-10 text-sm text-ink-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            <span className="font-mono tracking-[0.2em] text-ink-300">DESIGN CODE</span> — {site.tagline}
-          </p>
-          <p>
-            Licence MIT ·{" "}
-            <a href={site.repository} className="transition-colors hover:text-ink-100">
-              GitHub
-            </a>
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
+    </>
+  );
+}
+
+async function LatestDownloads() {
+  const release = await latestRelease();
+  return (
+    <>
+      <ReleaseLine release={release} />
+      <DownloadGrid release={release} />
     </>
   );
 }

@@ -2,7 +2,7 @@
 //!
 //! Design Code n'embarque pas Git : on appelle le `git` de l'utilisateur, qui respecte sa
 //! configuration (identité, hooks, crochets de signature). Aucune opération réseau ici.
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use crate::error::GitError;
@@ -42,6 +42,22 @@ pub fn ensure_repo(repo: &Path) -> Result<()> {
     } else {
         Err(CoreError::Git(GitError::NotARepo))
     }
+}
+
+/// Racine du dépôt qui contient `path` (chemin canonique).
+pub fn repo_root(path: &Path) -> Result<PathBuf> {
+    let out = git(path, &["rev-parse", "--show-toplevel"])?;
+    if !out.status.success() {
+        return Err(CoreError::Git(GitError::NotARepo));
+    }
+    let raw = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    Ok(dunce::canonicalize(&raw).unwrap_or_else(|_| PathBuf::from(raw)))
+}
+
+/// Vrai si `path` est la racine de son dépôt (et pas un sous-dossier).
+pub fn is_repo_root(path: &Path) -> Result<bool> {
+    let here = dunce::canonicalize(path)?;
+    Ok(repo_root(path)? == here)
 }
 
 /// Branche courante (`None` si HEAD est détachée).
@@ -190,6 +206,19 @@ mod tests {
         assert_eq!(
             current_branch(r.path()).unwrap().as_deref(),
             Some("feat/essai")
+        );
+    }
+
+    #[test]
+    fn racine_ou_sous_dossier() {
+        let r = repo();
+        let sub = r.path().join("apps").join("web");
+        std::fs::create_dir_all(&sub).unwrap();
+        assert!(is_repo_root(r.path()).unwrap());
+        assert!(!is_repo_root(&sub).unwrap());
+        assert_eq!(
+            repo_root(&sub).unwrap(),
+            dunce::canonicalize(r.path()).unwrap()
         );
     }
 

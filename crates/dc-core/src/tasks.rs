@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use ts_rs::TS;
 use uuid::Uuid;
 
+use crate::error::GitError;
 use crate::{CoreError, Result, git};
 
 const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -350,8 +351,18 @@ impl Tasks {
 
     /// « Démarrer » : bascule le dépôt sur `feat/<titre>` (créée si besoin), lie la branche
     /// à la tâche et la passe « en cours » si elle était « à faire ».
-    pub fn start(&mut self, id: &str, repo: &Path) -> Result<StartedTask> {
+    /// Bascule le dépôt sur la branche de la tâche (créée au besoin) et passe la tâche « En cours ».
+    ///
+    /// Si `repo` est un sous-dossier d'un dépôt, la branche de **tout** le dépôt change : refusé
+    /// (`git.subfolder`) sauf si `allow_parent_repo` (l'utilisateur a confirmé).
+    pub fn start(&mut self, id: &str, repo: &Path, allow_parent_repo: bool) -> Result<StartedTask> {
         let task = self.get(id)?;
+        if !allow_parent_repo && !git::is_repo_root(repo)? {
+            let root = git::repo_root(repo)?;
+            return Err(CoreError::Git(GitError::Subfolder(
+                root.display().to_string(),
+            )));
+        }
         let existing = task
             .links
             .iter()
@@ -668,7 +679,7 @@ mod tests {
         }
         let mut t = tasks();
         let a = t.create(new("Page d'accueil")).unwrap();
-        let s = t.start(&a.id, p).unwrap();
+        let s = t.start(&a.id, p, false).unwrap();
         assert_eq!(s.branch, "feat/page-d-accueil");
         assert!(s.created);
         assert_eq!(s.task.status, TaskStatus::Doing);
@@ -678,9 +689,25 @@ mod tests {
             Some("feat/page-d-accueil")
         );
         // Redémarrer : même branche, pas de doublon de lien.
-        let s2 = t.start(&a.id, p).unwrap();
+        let s2 = t.start(&a.id, p, false).unwrap();
         assert!(!s2.created);
         assert_eq!(s2.task.links.len(), 1);
+
+        // Depuis un sous-dossier : refusé sans confirmation, rien ne change.
+        let sub = p.join("apps");
+        std::fs::create_dir_all(&sub).unwrap();
+        let b = t.create(new("Autre")).unwrap();
+        assert_eq!(
+            t.start(&b.id, &sub, false).unwrap_err().code(),
+            "git.subfolder"
+        );
+        assert_eq!(t.get(&b.id).unwrap().status, TaskStatus::Todo);
+        let s3 = t.start(&b.id, &sub, true).unwrap();
+        assert_eq!(s3.branch, "feat/autre");
+        assert_eq!(
+            git::current_branch(p).unwrap().as_deref(),
+            Some("feat/autre")
+        );
     }
 
     #[test]
@@ -689,7 +716,7 @@ mod tests {
         let mut t = tasks();
         let a = t.create(new("A")).unwrap();
         assert_eq!(
-            t.start(&a.id, dir.path()).unwrap_err().code(),
+            t.start(&a.id, dir.path(), false).unwrap_err().code(),
             "git.not_repo"
         );
         // Rien n'a changé.

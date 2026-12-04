@@ -8,4 +8,8 @@ export type PreviewStatus = { runId: string, command: string, url: string | null
 /**
  * Dernières lignes de sortie (500 au plus).
  */
-logs: Array<PreviewLog>, };
+logs: Array<PreviewLog>, 
+/**
+ * Éditeur visuel : `None` s'il est actif, sinon la raison de son absence.
+ */
+visualUnavailable: string | null, };
