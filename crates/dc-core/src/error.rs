@@ -38,6 +38,9 @@ pub enum CoreError {
     /// Éditeur visuel : code stable et message.
     #[error("{1}")]
     Visual(&'static str, String),
+    /// Agent IA : code stable (`ai.…`) et message.
+    #[error("{1}")]
+    Ai(&'static str, String),
 }
 
 impl CoreError {
@@ -54,7 +57,7 @@ impl CoreError {
             CoreError::Git(GitError::NotARepo) => "git.not_repo",
             CoreError::Git(GitError::Subfolder(_)) => "git.subfolder",
             CoreError::Git(GitError::Failed(_)) => "git.failed",
-            CoreError::Visual(code, _) => code,
+            CoreError::Visual(code, _) | CoreError::Ai(code, _) => code,
         }
     }
 }

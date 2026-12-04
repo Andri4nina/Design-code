@@ -1,7 +1,7 @@
 {
   "name": "design-code-desktop",
   "private": true,
-  "version": "0.14.0",
+  "version": "0.15.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -47,11 +47,14 @@
     "@fontsource/spline-sans-mono": "^5.3.0",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "2",
+    "@tauri-apps/plugin-opener": "2",
     "lucide-react": "^1.87.0",
     "material-icon-theme": "^5.41.0",
     "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@38.0.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "vscode": "npm:@codingame/monaco-vscode-extension-api@38.0.0"
   },
   "devDependencies": {

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type * as monaco from "monaco-editor";
 import {
   Blocks,
   ChevronDown,
   ChevronsUpDown,
+  CircleHelp,
   FlaskConical,
   Files,
   GitBranch,
@@ -13,6 +14,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   SquareKanban,
   SquareTerminal,
   type LucideIcon,
@@ -23,9 +25,15 @@ import { quickOpen } from "../editor/commands";
 import { showPalette, type ShellCommand } from "../editor/palette";
 import { setupEditor, type EditorSession } from "../editor/setup";
 import { TabsController, type OpenOptions } from "../editor/tabs";
+import { AgentPanel } from "../features/ai/AgentPanel";
+import { agentBus } from "../features/ai/bus";
+import type { ConversationContext } from "../features/ai/conversation";
+import { relativePath } from "../features/ai/tools";
 import { EditorArea } from "../features/editor/EditorArea";
 import { Explorer } from "../features/explorer/Explorer";
 import { ExtensionsPanel } from "../features/extensions/ExtensionsPanel";
+import { TourBackdrop, TourSpot, WelcomeDialog, WhatsNewDialog } from "../features/onboarding/Onboarding";
+import { startupScreen, tour } from "../features/onboarding/tour";
 import { PreviewPanel } from "../features/preview/PreviewPanel";
 import { GitWorkspace } from "../features/scm/GitWorkspace";
 import { type DiffTarget } from "../features/scm/DiffView";
@@ -61,10 +69,18 @@ const SHORTCUTS: [string, string][] = [
   ["Ctrl+Maj+G", "Git"],
   ["Ctrl+Maj+X", "Extensions"],
   ["Ctrl+`", "Terminal"],
+  ["Ctrl+L", "Agent IA"],
   ["Ctrl+S", "Enregistrer"],
   ["Ctrl+W", "Fermer l'onglet"],
   ["Ctrl+Entrée", "Valider (panneau Git)"],
 ];
+
+const viewKey = (workspaceId: string) => `dc.view.${workspaceId}`;
+
+function storedView(workspaceId: string): View {
+  const saved = localStorage.getItem(viewKey(workspaceId));
+  return VIEWS.some((v) => v.id === saved) ? (saved as View) : "files";
+}
 
 /** Raccourcis globaux, interceptés avant l'éditeur et le terminal. */
 type Shortcut = { match: (e: KeyboardEvent) => boolean; run: () => void };
@@ -77,10 +93,16 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
   const [error, setError] = useState<string | null>(null);
   const [tabs] = useState(() => new TabsController());
   const { active } = useSyncExternalStore(tabs.subscribe, tabs.getSnapshot);
-  const [view, setView] = useState<View>("files");
+  // Mémorisée par dossier : la page se recharge (confiance, extensions, rechargement de Vite au
+  // premier lancement) et la vue revenait alors sur Fichiers.
+  const [view, setView] = useState<View>(() => storedView(workspace.id));
+  useEffect(() => localStorage.setItem(viewKey(workspace.id), view), [view, workspace.id]);
   const [searchFocus, setSearchFocus] = useState(0);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const [agentOpen, setAgentOpen] = useState(() => localStorage.getItem("dc.agent.open") === "1");
+  useEffect(() => localStorage.setItem("dc.agent.open", agentOpen ? "1" : "0"), [agentOpen]);
   const [diff, setDiff] = useState<DiffTarget | null>(null);
+  const [intro, setIntro] = useState(startupScreen);
   const [recent, setRecent] = useState<Workspace[]>([]);
   const scm = useScm(workspace.trusted);
 
@@ -103,14 +125,32 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
   }, [workspace.id]);
 
   const onError = useCallback((message: string) => setError(message), []);
-  const run = useCallback(
-    (action: () => Promise<unknown>) => void action().catch((e: unknown) => setError(errorMessage(e))),
-    [],
-  );
+  const run = useCallback((action: () => Promise<unknown>) => void action().catch((e: unknown) => setError(errorMessage(e))), []);
   const openFile = (uri: monaco.Uri, options?: OpenOptions) => {
     setView((v) => (v === "files" || v === "search" || v === "extensions" ? v : "files"));
     run(() => tabs.open(uri, options));
   };
+  // Le panneau s'ouvre aussi quand une autre vue lui envoie une demande (« Expliquer avec l'IA »).
+  useEffect(() => agentBus.subscribe((r) => (r ? setAgentOpen(true) : setAgentOpen((o) => !o))), []);
+
+  // Contexte stable de l'agent : lit l'état courant via des références.
+  const openRef = useRef<(uri: monaco.Uri, line?: number) => void>(() => {});
+  openRef.current = (uri, line) => openFile(uri, line ? { selection: { startLineNumber: line, startColumn: 1 } } : undefined);
+  const agentContext = useMemo<ConversationContext | null>(() => {
+    if (!session) return null;
+    return {
+      root: session.root,
+      trusted: workspace.trusted,
+      projectName: workspace.name,
+      open: (uri, line) => openRef.current(uri, line),
+      activeFile: () => {
+        const key = tabs.getSnapshot().active;
+        const tab = tabs.getSnapshot().tabs.find((t) => t.key === key);
+        return tab ? relativePath(session.root, tab.uri) : null;
+      },
+    };
+  }, [session, workspace.trusted, workspace.name, tabs]);
+
   const show = useCallback((v: View) => {
     setView(v);
     if (v === "search") setSearchFocus((n) => n + 1);
@@ -126,6 +166,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       run: () => show(v.id),
     })),
     { id: "dc.terminal", label: "Afficher / masquer le terminal (Ctrl+`)", run: () => setTerminalOpen((o) => !o) },
+    { id: "dc.agent", label: "Afficher / masquer l'agent IA (Ctrl+L)", run: () => setAgentOpen((o) => !o) },
     { id: "dc.save", label: "Enregistrer le fichier (Ctrl+S)", run: () => tabs.save() },
     {
       id: "dc.closeTab",
@@ -151,6 +192,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       { match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyG", run: () => show("git") },
       { match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyX", run: () => show("extensions") },
       { match: (e) => ctrl(e) && e.code === "Backquote", run: () => setTerminalOpen((o) => !o) },
+      { match: (e) => ctrl(e) && !e.shiftKey && e.code === "KeyL", run: () => setAgentOpen((o) => !o) },
     ];
     const onKey = (e: KeyboardEvent) => {
       const s = shortcuts.find((sc) => sc.match(e));
@@ -239,20 +281,22 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
           />
         </div>
 
-        <button
-          type="button"
-          onClick={palette}
-          disabled={!session}
-          className="hidden w-72 min-w-0 items-center justify-between gap-gutter-md rounded border border-ink-800 bg-ink-950 px-gutter-sm py-1 transition-colors duration-100 hover:border-ink-600 md:flex"
-        >
-          <span className="flex min-w-0 items-center gap-gutter-xs text-ink-500">
-            <Search className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate text-body-sm">Fichiers ou commandes…</span>
-          </span>
-          <kbd className="shrink-0 rounded-sm border border-ink-800 bg-ink-800 px-gutter-xs font-mono text-code-sm text-ink-500">
-            Ctrl+Maj+P
-          </kbd>
-        </button>
+        <TourSpot id="header.palette" side="bottom" className="hidden md:block">
+          <button
+            type="button"
+            onClick={palette}
+            disabled={!session}
+            className="hidden w-72 min-w-0 items-center justify-between gap-gutter-md rounded border border-ink-800 bg-ink-950 px-gutter-sm py-1 transition-colors duration-100 hover:border-ink-600 md:flex"
+          >
+            <span className="flex min-w-0 items-center gap-gutter-xs text-ink-500">
+              <Search className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate text-body-sm">Fichiers ou commandes…</span>
+            </span>
+            <kbd className="shrink-0 rounded-sm border border-ink-800 bg-ink-800 px-gutter-xs font-mono text-code-sm text-ink-500">
+              Ctrl+Maj+P
+            </kbd>
+          </button>
+        </TourSpot>
 
         <div className="flex shrink-0 items-center gap-gutter-xs">
           <span
@@ -265,7 +309,11 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
           <button
             type="button"
             onClick={() => run(() => setTrust(workspace.id, !workspace.trusted))}
-            title={workspace.trusted ? "Dossier approuvé — cliquer pour repasser en mode restreint" : "Mode restreint — cliquer pour faire confiance"}
+            title={
+              workspace.trusted
+                ? "Dossier approuvé — cliquer pour repasser en mode restreint"
+                : "Mode restreint — cliquer pour faire confiance"
+            }
             aria-label={workspace.trusted ? "Repasser en mode restreint" : "Faire confiance à ce dossier"}
             className={`inline-flex size-7 items-center justify-center rounded transition-colors duration-100 hover:bg-ink-800 ${
               workspace.trusted ? "text-signal-400" : "text-flare-400"
@@ -273,6 +321,21 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
           >
             {workspace.trusted ? <ShieldCheck className="size-4" aria-hidden /> : <ShieldAlert className="size-4" aria-hidden />}
           </button>
+          <TourSpot id="header.agent" side="bottom">
+            <button
+              type="button"
+              onClick={() => setAgentOpen((o) => !o)}
+              aria-pressed={agentOpen}
+              title="Agent IA (Ctrl+L)"
+              aria-label="Afficher / masquer l'agent IA"
+              className={`inline-flex h-7 items-center gap-gutter-xs rounded px-gutter-sm text-label-sm transition-colors duration-100 hover:bg-ink-800 ${
+                agentOpen ? "bg-ink-800 text-signal-400" : "text-ink-300"
+              }`}
+            >
+              <Sparkles className="size-4" aria-hidden />
+              Agent
+            </button>
+          </TourSpot>
           <button
             type="button"
             onClick={() => setTerminalOpen((o) => !o)}
@@ -291,9 +354,8 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       {!workspace.trusted && (
         <div className="flex shrink-0 items-center justify-between gap-gutter-lg border-b border-flare-400/30 bg-flare-400/10 px-gutter-lg py-gutter-xs text-body-sm">
           <p>
-            <strong className="font-semibold text-flare-400">Mode restreint.</strong> Extensions sans déclaration de
-            confiance, Git, aperçu et tests sont désactivés. N&apos;approuvez que les dossiers dont vous connaissez la
-            provenance.
+            <strong className="font-semibold text-flare-400">Mode restreint.</strong> Extensions sans déclaration de confiance, Git, aperçu
+            et tests sont désactivés. N&apos;approuvez que les dossiers dont vous connaissez la provenance.
           </p>
           <Button variant="primary" onClick={() => run(() => setTrust(workspace.id, true))}>
             Faire confiance à ce dossier
@@ -302,7 +364,10 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       )}
 
       {error && (
-        <div role="alert" className="flex shrink-0 items-start justify-between gap-gutter-lg border-b border-flare-400/40 bg-flare-400/10 px-gutter-lg py-gutter-xs">
+        <div
+          role="alert"
+          className="flex shrink-0 items-start justify-between gap-gutter-lg border-b border-flare-400/40 bg-flare-400/10 px-gutter-lg py-gutter-xs"
+        >
           <pre className="max-h-32 overflow-auto font-mono text-code-sm whitespace-pre-wrap text-flare-400">{error}</pre>
           <button type="button" onClick={() => setError(null)} className="text-label-sm text-ink-300 hover:text-ink-100">
             Fermer
@@ -312,38 +377,57 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
 
       <div className="flex min-h-0 flex-1">
         {/* RAIL DE NAVIGATION (64 px, icônes seules) */}
-        <nav aria-label="Espaces de travail" className="flex w-16 shrink-0 flex-col items-center justify-between border-r border-ink-800 bg-ink-900 py-gutter-xs">
+        <nav
+          aria-label="Espaces de travail"
+          className="flex w-16 shrink-0 flex-col items-center justify-between border-r border-ink-800 bg-ink-900 py-gutter-xs"
+        >
           <div className="flex w-full flex-col items-center">
             {VIEWS.map((v) => (
-              <RailButton
-                key={v.id}
-                active={view === v.id}
-                onClick={() => show(v.id)}
-                icon={v.icon}
-                label={v.title}
-                title={v.shortcut ? `${v.title} (${v.shortcut})` : v.title}
-              />
+              <TourSpot key={v.id} id={`rail.${v.id}`} className="w-full">
+                <RailButton
+                  active={view === v.id}
+                  onClick={() => show(v.id)}
+                  icon={v.icon}
+                  label={v.title}
+                  title={v.shortcut ? `${v.title} (${v.shortcut})` : v.title}
+                />
+              </TourSpot>
             ))}
           </div>
-          <Menu
-            label="Raccourcis clavier"
-            align="left"
-            items={[]}
-            header={
-              <div className="w-72 px-gutter-md py-gutter-xs">
-                <p className="pb-gutter-xs text-label-sm tracking-wider text-ink-300 uppercase">Raccourcis</p>
-                <ul className="space-y-1">
-                  {SHORTCUTS.map(([keys, what]) => (
-                    <li key={keys} className="flex justify-between gap-gutter-md text-body-sm">
-                      <span className="text-ink-300">{what}</span>
-                      <kbd className="font-mono text-code-sm text-ink-500">{keys}</kbd>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            }
-            trigger={<Keyboard className="size-6 text-ink-500" strokeWidth={1.5} aria-hidden />}
-          />
+          <div className="flex flex-col items-center">
+            <TourSpot id="rail.help" side="rightEnd">
+              <Menu
+                label="Aide"
+                align="up"
+                items={[
+                  { key: "tour", label: "Visite guidée", onSelect: () => tour.start() },
+                  { key: "news", label: "Nouveautés", onSelect: () => setIntro("whatsNew") },
+                  { key: "agent", label: "Agent IA", hint: "Ctrl+L", onSelect: () => setAgentOpen(true) },
+                  { key: "palette", label: "Toutes les commandes", hint: "Ctrl+Maj+P", onSelect: palette },
+                ]}
+                trigger={<CircleHelp className="size-6 text-ink-500" strokeWidth={1.5} aria-hidden />}
+              />
+            </TourSpot>
+            <Menu
+              label="Raccourcis clavier"
+              align="up"
+              items={[]}
+              header={
+                <div className="w-72 px-gutter-md py-gutter-xs">
+                  <p className="pb-gutter-xs text-label-sm tracking-wider text-ink-300 uppercase">Raccourcis</p>
+                  <ul className="space-y-1">
+                    {SHORTCUTS.map(([keys, what]) => (
+                      <li key={keys} className="flex justify-between gap-gutter-md text-body-sm">
+                        <span className="text-ink-300">{what}</span>
+                        <kbd className="font-mono text-code-sm text-ink-500">{keys}</kbd>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              }
+              trigger={<Keyboard className="size-6 text-ink-500" strokeWidth={1.5} aria-hidden />}
+            />
+          </div>
         </nav>
 
         {session ? (
@@ -391,18 +475,37 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
               )}
               {/* Toujours montés : serveur, exécutions et journaux restent quand on change de vue. */}
               <div className={view === "preview" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-                <PreviewPanel root={session.root} trusted={workspace.trusted} visible={view === "preview"} onOpen={openFile} onError={onError} />
+                <PreviewPanel
+                  root={session.root}
+                  trusted={workspace.trusted}
+                  visible={view === "preview"}
+                  onOpen={openFile}
+                  onError={onError}
+                />
               </div>
               <div className={view === "tests" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-                <TestsPanel root={session.root} trusted={workspace.trusted} visible={view === "tests"} onOpen={openFile} onError={onError} />
+                <TestsPanel
+                  root={session.root}
+                  trusted={workspace.trusted}
+                  visible={view === "tests"}
+                  onOpen={openFile}
+                  onError={onError}
+                />
               </div>
               {view === "tasks" && (
-                <TaskBoard root={session.root} trusted={workspace.trusted} activeKey={active} onOpen={(uri) => openFile(uri)} onError={onError} />
+                <TaskBoard
+                  root={session.root}
+                  trusted={workspace.trusted}
+                  activeKey={active}
+                  onOpen={(uri) => openFile(uri)}
+                  onError={onError}
+                />
               )}
               <div className={terminalOpen ? "h-72 shrink-0 border-t border-ink-800" : "hidden"}>
                 <TerminalPanel root={session.root} visible={terminalOpen} onError={onError} />
               </div>
             </div>
+            {agentContext && <AgentPanel context={agentContext} visible={agentOpen} onClose={() => setAgentOpen(false)} />}
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center text-body-md text-ink-500">
@@ -410,6 +513,10 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
           </div>
         )}
       </div>
+
+      <TourBackdrop />
+      {intro === "welcome" && <WelcomeDialog onClose={() => setIntro(null)} onWhatsNew={() => setIntro("whatsNew")} />}
+      {intro === "whatsNew" && <WhatsNewDialog onClose={() => setIntro(null)} />}
 
       {/* BARRE D'ÉTAT */}
       <footer className="flex h-6 shrink-0 items-center gap-gutter-lg border-t border-ink-800 bg-ink-900 px-gutter-md font-mono text-code-sm text-ink-500">

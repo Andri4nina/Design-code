@@ -13,7 +13,9 @@ import {
   type TestRunner,
   type TestTarget,
 } from "../../ipc";
-import { CircleCheck, CircleX, Circle, Play, Square } from "lucide-react";
+import { CircleCheck, CircleX, Circle, Play, Sparkles, Square } from "lucide-react";
+
+import { agentBus } from "../ai/bus";
 
 import { Button, SectionLabel, Tag } from "../../shell/ui";
 
@@ -324,6 +326,26 @@ export function TestsPanel({
                 <span className="block font-mono text-code-sm text-ink-500">{formatDuration(detail.test.durationMs)}</span>
               )}
             </div>
+            {detail.test.status === "failed" && (
+              <Button
+                wide
+                onClick={() =>
+                  agentBus.ask({
+                    task: "explain",
+                    prompt: [
+                      `Le test « ${detail.test.name} » échoue${detail.test.location ? ` (${detail.test.location.path}:${detail.test.location.line})` : ` (${detail.file})`}.`,
+                      detail.test.message ? `Message d'erreur :\n\`\`\`\n${detail.test.message.slice(0, 4000)}\n\`\`\`` : "",
+                      "Lis le test et le code testé, explique la cause probable de l'échec et propose une correction.",
+                    ]
+                      .filter(Boolean)
+                      .join("\n\n"),
+                  })
+                }
+              >
+                <Sparkles className="size-3.5 text-signal-400" aria-hidden />
+                Expliquer avec l&apos;IA
+              </Button>
+            )}
             {detail.test.message && (
               <div className="space-y-gutter-xs">
                 <SectionLabel>Message</SectionLabel>

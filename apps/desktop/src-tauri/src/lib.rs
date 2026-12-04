@@ -18,10 +18,12 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(ExtHostState::default())
         .manage(CurrentWorkspace::default())
         .manage(PreviewState::default())
         .manage(TestsState::default())
+        .manage(commands::ai::AiState::default())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
 
@@ -86,10 +88,17 @@ pub fn run() {
             commands::scm::scm_unstage,
             commands::scm::scm_discard,
             commands::scm::scm_show,
+            commands::scm::scm_diff_staged,
             commands::scm::scm_commit,
             commands::scm::scm_log,
             commands::scm::scm_branches,
             commands::scm::scm_checkout,
+            commands::ai::ai_providers,
+            commands::ai::ai_set_key,
+            commands::ai::ai_models,
+            commands::ai::ai_chat,
+            commands::ai::ai_cancel,
+            commands::ai::ai_run_command,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Design Code");

@@ -288,6 +288,26 @@ pub fn show(path: &Path, file: &str, rev: ScmRev) -> Result<Option<String>> {
     Ok(Some(String::from_utf8_lossy(&out.stdout).into_owned()))
 }
 
+/// Diff de l'index par rapport au dernier commit (pour rédiger le message), tronqué à `max` octets.
+pub fn diff_staged(path: &Path, max: usize) -> Result<String> {
+    let root = repo_root(path)?;
+    let stat = run(&root, &["diff", "--cached", "--stat", "--no-color"])?;
+    let diff = run(
+        &root,
+        &["diff", "--cached", "--no-color", "--no-ext-diff", "-U2"],
+    )?;
+    let mut out = format!("{stat}\n{diff}");
+    if out.len() > max {
+        let mut cut = max;
+        while !out.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        out.truncate(cut);
+        out.push_str("\n… (diff tronqué)");
+    }
+    Ok(out)
+}
+
 /// Valide l'index. Les hooks du dépôt s'exécutent (comme en ligne de commande). Renvoie le commit.
 pub fn commit(path: &Path, message: &str) -> Result<ScmCommit> {
     let message = message.trim();
