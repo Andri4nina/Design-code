@@ -28,7 +28,7 @@ cd apps/website; bun install; bun run dev
 ### Déploiement Vercel
 
 1. Importer le dépôt dans Vercel.
-2. **Root Directory** : `apps/website` (le framework Next.js est détecté, la config est dans `apps/website/vercel.ts`).
+2. **Root Directory** : `apps/website` (le framework Next.js est détecté, la config est dans `apps/website/vercel.json`).
 3. **Production Branch** : `main`. Toutes les autres branches (`stage/dev`, `stage/test`, `feat/*`, `fix/*`) produisent des previews.
 4. Variables d'environnement (Production) — voir `apps/website/.env.example` :
    - `NEXT_PUBLIC_SITE_URL` : URL publique finale, ex. `https://designcode.dev`.

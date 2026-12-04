@@ -540,7 +540,7 @@ dependencies = [
 
 [[package]]
 name = "dc-core"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "dunce",
  "log",
@@ -585,7 +585,7 @@ dependencies = [
 
 [[package]]
 name = "design-code"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "dc-core",
  "dunce",
