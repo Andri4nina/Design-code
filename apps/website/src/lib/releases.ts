@@ -82,7 +82,9 @@ export async function latestRelease(): Promise<Release | null> {
       return {
         tag: r.tag_name,
         version: r.tag_name.replace(/^v/, ""),
-        prerelease: r.prerelease,
+        // Les releases 0.x sont marquées « dernière » sur GitHub (la mise à jour automatique lit
+        // releases/latest) mais restent des bêtas.
+        prerelease: r.prerelease || /^v0\./.test(r.tag_name),
         publishedAt: r.published_at,
         url: r.html_url,
         downloads,

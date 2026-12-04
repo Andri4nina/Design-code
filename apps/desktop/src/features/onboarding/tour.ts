@@ -117,6 +117,19 @@ export function markSeen(onboarded: boolean) {
 /** Nouveautés par version (la plus récente d'abord). Uniquement ce qui existe vraiment dans l'application. */
 export const WHATS_NEW: { version: string; items: { title: string; text: string }[] }[] = [
   {
+    version: "0.16.0",
+    items: [
+      {
+        title: "Mises à jour automatiques",
+        text: "Design Code vérifie au démarrage (puis toutes les 6 heures) si une nouvelle version existe et vous la propose. L'installeur est signé : sa signature est vérifiée avant l'installation, puis l'application redémarre.",
+      },
+      {
+        title: "Rechercher des mises à jour",
+        text: "À tout moment depuis le menu Aide (?) en bas du rail. L'installation attend que vos fichiers ouverts soient enregistrés.",
+      },
+    ],
+  },
+  {
     version: "0.15.0",
     items: [
       {

@@ -19,11 +19,13 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(ExtHostState::default())
         .manage(CurrentWorkspace::default())
         .manage(PreviewState::default())
         .manage(TestsState::default())
         .manage(commands::ai::AiState::default())
+        .manage(commands::update::UpdateState::default())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
 
@@ -99,15 +101,15 @@ pub fn run() {
             commands::ai::ai_chat,
             commands::ai::ai_cancel,
             commands::ai::ai_run_command,
+            commands::update::update_check,
+            commands::update::update_install,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Design Code");
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {
-            handle.state::<PreviewState>().stop();
-            handle.state::<TestsState>().stop();
-            handle.state::<ExtHostState>().stop();
+            commands::update::stop_sidecars(handle);
         }
     });
 }

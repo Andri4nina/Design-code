@@ -40,10 +40,14 @@ import type { TestStatus } from "./generated/TestStatus";
 import type { TestStatusSnapshot } from "./generated/TestStatusSnapshot";
 import type { TestTarget } from "./generated/TestTarget";
 import type { TextEdit } from "./generated/TextEdit";
+import type { UpdateInfo } from "./generated/UpdateInfo";
+import type { UpdateProgress } from "./generated/UpdateProgress";
 import type { VisualTarget } from "./generated/VisualTarget";
 import type { Workspace } from "./generated/Workspace";
 
 export type {
+  UpdateInfo,
+  UpdateProgress,
   AiAccess,
   AiChatRequest,
   AiCommandOutput,
@@ -192,6 +196,16 @@ export const ipc = {
   aiCancel: (id: string) => invoke<void>("ai_cancel", { id }),
   /** Lance une commande dans le dossier ouvert (approuvé) : à n'appeler qu'après accord de l'utilisateur. */
   aiRunCommand: (command: string) => invoke<AiCommandOutput>("ai_run_command", { command }),
+
+  // Mise à jour de l'application (installeurs signés, signature vérifiée côté Rust).
+  /** `null` : l'application est à jour. */
+  updateCheck: () => invoke<UpdateInfo | null>("update_check"),
+  /** Télécharge, vérifie et installe la version trouvée par `updateCheck`, puis redémarre l'application. */
+  updateInstall: (onProgress: (p: UpdateProgress) => void) => {
+    const channel = new Channel<UpdateProgress>();
+    channel.onmessage = onProgress;
+    return invoke<void>("update_install", { channel });
+  },
 };
 
 /** Message lisible d'une erreur quelconque (commande Rust, exception JS…). */
