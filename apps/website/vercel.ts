@@ -12,7 +12,9 @@ import { routes, type VercelConfig } from "@vercel/config/v1";
  */
 export const config: VercelConfig = {
   framework: "nextjs",
-  installCommand: "bun install --frozen-lockfile",
+  // bun.lock est au format 2 (bun 1.4) ; le bun préinstallé par Vercel (1.3.x) ne le lit pas.
+  // On installe donc avec la même version que celle du poste de développement.
+  installCommand: "bunx bun@1.4.4 install --frozen-lockfile",
   buildCommand: "bun run build",
   headers: [
     routes.header("/(.*)", [
