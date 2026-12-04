@@ -405,6 +405,14 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 
 ![Panneau Tests](images/m8-tests.png)
 
+## 11 nonies. Durcissement (4 décembre 2026, v0.10.1)
+
+- **Content Security Policy** du WebView (`app.security.csp` dans `tauri.conf.json`) : pas de script en ligne ni d'`eval` (seul `wasm-unsafe-eval`, pour les grammaires TextMate) ; connexions limitées à l'IPC Tauri, au REH et à l'aperçu sur `127.0.0.1`, à Open VSX et à la liste de contrôle des extensions (`raw.githubusercontent.com`) ; cadres limités à l'aperçu local ; `object-src 'none'`, `form-action 'none'`. `devCsp` ajoute seulement ce dont Vite a besoin (script en ligne, WebSocket du rechargement à chaud). **Attention** : `tauri dev` (chargement depuis `devUrl`) n'applique pas la CSP ; elle ne s'applique qu'avec le protocole personnalisé (build de production ou `tauri build --debug`).
+- Vérifié dans un build `tauri build --debug --no-bundle` (dist de production servi par `http://tauri.localhost`) : en-tête CSP présent, script en ligne injecté bloqué, aucune violation relevée pendant un parcours éditeur, recherche, galerie (recherche Open VSX), terminal, aperçu Vite (iframe), tests. **Limite connue** : un aperçu servi sur `[::1]` n'est pas autorisé (la CSP n'accepte pas d'adresse IPv6) ; les serveurs détectés écoutent sur `127.0.0.1` ou `localhost`.
+- **Origine du WebView** pour le CORS du REH : choisie avec `tauri::is_dev()` (protocole personnalisé ou non) au lieu de `cfg!(debug_assertions)`, sinon un build de débogage avec protocole personnalisé était refusé.
+- **Démarrer une tâche depuis un sous-dossier de dépôt** : `tasks::start` refuse (`git.subfolder`, avec la racine du dépôt) quand le dossier ouvert n'est pas la racine du dépôt Git ; l'interface demande alors confirmation, car la branche change pour tout le dépôt parent, puis relance avec `allowParentRepo`.
+- **Coloration syntaxique** : JavaScript, HTML, CSS, Markdown, YAML, shell et XML n'avaient aucune grammaire ; ajout des extensions par défaut `@codingame/monaco-vscode-*-default-extension` correspondantes.
+
 ## 12. Questions encore ouvertes
 
 1. **Plateforme du MVP** : Windows d'abord (hypothèse retenue dans ce document, M7) ou les trois ?

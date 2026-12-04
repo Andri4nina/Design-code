@@ -3,7 +3,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { getService, IFileService } from "@codingame/monaco-vscode-api/services";
 import * as monaco from "monaco-editor";
 
-import { errorMessage, ipc, type Task, type TaskEvent, type TaskLink, type TaskStatus } from "../../ipc";
+import { errorMessage, ipc, isIpcError, type Task, type TaskEvent, type TaskLink, type TaskStatus } from "../../ipc";
 import { Button, Tag } from "../../shell/ui";
 
 const COLUMNS: { status: TaskStatus; label: string }[] = [
@@ -272,7 +272,23 @@ function TaskDetails({
     setStarting(true);
     run(async () => {
       try {
-        const res = await ipc.taskStart(task.id);
+        let res;
+        try {
+          res = await ipc.taskStart(task.id);
+        } catch (e) {
+          if (!isIpcError(e) || e.code !== "git.subfolder") throw e;
+          // Sous-dossier d'un dépôt : la branche de tout le dépôt changerait, on demande.
+          const ok = await ask(`${e.message}.
+
+Démarrer quand même la tâche sur ce dépôt ?`, {
+            title: "Changer la branche du dépôt",
+            kind: "warning",
+            okLabel: "Changer la branche",
+            cancelLabel: "Annuler",
+          });
+          if (!ok) return;
+          res = await ipc.taskStart(task.id, true);
+        }
         onStarted(res.branch, res.created);
       } finally {
         setStarting(false);

@@ -109,6 +109,7 @@ pub async fn task_start(
     workspaces: State<'_, Workspaces>,
     current: State<'_, CurrentWorkspace>,
     id: String,
+    allow_parent_repo: Option<bool>,
 ) -> Result<StartedTask, IpcError> {
     let (mut tasks, w) = open(&workspaces, &current)?;
     if !w.trusted {
@@ -118,8 +119,10 @@ pub async fn task_start(
         ));
     }
     let repo = PathBuf::from(&w.path);
-    tauri::async_runtime::spawn_blocking(move || tasks.start(&id, &repo))
-        .await
-        .map_err(|e| IpcError::new("core.internal", e.to_string()))?
-        .map_err(Into::into)
+    tauri::async_runtime::spawn_blocking(move || {
+        tasks.start(&id, &repo, allow_parent_repo.unwrap_or(false))
+    })
+    .await
+    .map_err(|e| IpcError::new("core.internal", e.to_string()))?
+    .map_err(Into::into)
 }

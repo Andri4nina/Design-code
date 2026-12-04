@@ -8,6 +8,10 @@ pub enum GitError {
     Unavailable(std::io::Error),
     #[error("ce dossier n'est pas un dépôt Git")]
     NotARepo,
+    #[error(
+        "le dossier ouvert est dans le dépôt Git {0} : changer de branche modifie tout ce dépôt"
+    )]
+    Subfolder(String),
     #[error("{0}")]
     Failed(String),
 }
@@ -45,6 +49,7 @@ impl CoreError {
             CoreError::Invalid(_) => "core.invalid",
             CoreError::Git(GitError::Unavailable(_)) => "git.unavailable",
             CoreError::Git(GitError::NotARepo) => "git.not_repo",
+            CoreError::Git(GitError::Subfolder(_)) => "git.subfolder",
             CoreError::Git(GitError::Failed(_)) => "git.failed",
         }
     }
