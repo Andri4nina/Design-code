@@ -768,7 +768,7 @@ dependencies = [
 
 [[package]]
 name = "dc-core"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "dunce",
  "keyring",
@@ -816,7 +816,7 @@ dependencies = [
 
 [[package]]
 name = "design-code"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "dc-core",
  "dunce",

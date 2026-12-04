@@ -6,6 +6,7 @@ import {
   ChevronsUpDown,
   CircleHelp,
   FlaskConical,
+  Gauge,
   Files,
   GitBranch,
   GitCommitHorizontal,
@@ -17,6 +18,7 @@ import {
   Sparkles,
   SquareKanban,
   SquareTerminal,
+  Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -44,13 +46,15 @@ import { SearchPanel } from "../features/search/SearchPanel";
 import { TaskBoard } from "../features/tasks/TaskBoard";
 import { TerminalPanel } from "../features/terminal/TerminalPanel";
 import { TestsPanel } from "../features/tests/TestsPanel";
+import { QualityPanel } from "../features/quality/QualityPanel";
+import { CiPanel } from "../features/ci/CiPanel";
 import { errorMessage, ipc, type ExtHostInfo, type Workspace } from "../ipc";
 import { LogoMark } from "./logo-mark";
 import { Menu, type MenuItem } from "./Menu";
 import { Button } from "./ui";
 
 /** Espaces de travail du rail de navigation. */
-type View = "files" | "search" | "preview" | "tasks" | "git" | "tests" | "extensions";
+type View = "files" | "search" | "preview" | "tasks" | "git" | "tests" | "quality" | "ci" | "extensions";
 
 const VIEWS: { id: View; label: string; title: string; icon: LucideIcon; shortcut?: string }[] = [
   { id: "files", label: "Files", title: "Fichiers et éditeur", icon: Files, shortcut: "Ctrl+Maj+E" },
@@ -59,6 +63,8 @@ const VIEWS: { id: View; label: string; title: string; icon: LucideIcon; shortcu
   { id: "tasks", label: "Tasks", title: "Tableau des tâches", icon: SquareKanban },
   { id: "git", label: "Git", title: "Contrôle de source", icon: GitBranch, shortcut: "Ctrl+Maj+G" },
   { id: "tests", label: "Tests", title: "Tests du projet", icon: FlaskConical },
+  { id: "quality", label: "Qualité", title: "Qualité du code (ESLint, TypeScript, Clippy)", icon: Gauge },
+  { id: "ci", label: "CI/CD", title: "CI/CD (GitHub Actions)", icon: Workflow },
   { id: "extensions", label: "Ext.", title: "Extensions (Open VSX)", icon: Blocks, shortcut: "Ctrl+Maj+X" },
 ];
 
@@ -498,6 +504,24 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
                   root={session.root}
                   trusted={workspace.trusted}
                   visible={view === "tests"}
+                  onOpen={openFile}
+                  onError={onError}
+                />
+              </div>
+              <div className={view === "quality" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                <QualityPanel
+                  root={session.root}
+                  trusted={workspace.trusted}
+                  visible={view === "quality"}
+                  onOpen={openFile}
+                  onError={onError}
+                />
+              </div>
+              <div className={view === "ci" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                <CiPanel
+                  root={session.root}
+                  trusted={workspace.trusted}
+                  visible={view === "ci"}
                   onOpen={openFile}
                   onError={onError}
                 />

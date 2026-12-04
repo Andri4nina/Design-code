@@ -2,7 +2,9 @@
 //! Toutes les erreurs sont des `IpcError` (`{ code, message }`).
 
 pub mod ai;
+pub mod ci;
 pub mod preview;
+pub mod quality;
 pub mod scm;
 pub mod tasks;
 pub mod tests;
@@ -17,6 +19,7 @@ use tauri::State;
 
 use crate::sidecars::ext_host::ExtHostState;
 use crate::sidecars::preview::PreviewState;
+use crate::sidecars::quality::QualityState;
 use crate::sidecars::tests::TestsState;
 use crate::state::CurrentWorkspace;
 
@@ -48,11 +51,13 @@ pub fn workspace_open(
     current: State<'_, CurrentWorkspace>,
     preview: State<'_, PreviewState>,
     tests: State<'_, TestsState>,
+    quality: State<'_, QualityState>,
     path: String,
 ) -> Result<Workspace, IpcError> {
     let w = workspaces.open_folder(Path::new(&path))?;
     preview.stop();
     tests.reset();
+    quality.reset();
     log::info!("workspace « {} » ouvert ({})", w.name, w.id);
     current.set(Some(w.clone()));
     Ok(w)
@@ -64,9 +69,11 @@ pub fn workspace_close(
     current: State<'_, CurrentWorkspace>,
     preview: State<'_, PreviewState>,
     tests: State<'_, TestsState>,
+    quality: State<'_, QualityState>,
 ) {
     preview.stop();
     tests.reset();
+    quality.reset();
     current.set(None);
 }
 

@@ -60,7 +60,16 @@ const status = [
     text: "À partir de la 0.16 : l'application propose les nouvelles versions et vérifie la signature de l'installeur avant de l'installer.",
     ready: true,
   },
-  { name: "Qualité du code, CI/CD", text: "Pas encore dans la bêta.", ready: false },
+  {
+    name: "Qualité du code",
+    text: "ESLint, TypeScript et Clippy lancés dans le projet : problèmes par fichier, ligne en cause cliquable, correction avec l'IA (à partir de la 0.17).",
+    ready: true,
+  },
+  {
+    name: "CI/CD",
+    text: "Exécutions GitHub Actions du dépôt, étapes en échec, relance, et workflow proposé pour le projet (à partir de la 0.17).",
+    ready: true,
+  },
 ];
 
 export default function DownloadPage() {

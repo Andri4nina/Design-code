@@ -41,6 +41,9 @@ pub enum CoreError {
     /// Agent IA : code stable (`ai.…`) et message.
     #[error("{1}")]
     Ai(&'static str, String),
+    /// CI/CD (GitHub Actions) : code stable (`ci.…`) et message.
+    #[error("{1}")]
+    Ci(&'static str, String),
 }
 
 impl CoreError {
@@ -57,7 +60,7 @@ impl CoreError {
             CoreError::Git(GitError::NotARepo) => "git.not_repo",
             CoreError::Git(GitError::Subfolder(_)) => "git.subfolder",
             CoreError::Git(GitError::Failed(_)) => "git.failed",
-            CoreError::Visual(code, _) | CoreError::Ai(code, _) => code,
+            CoreError::Visual(code, _) | CoreError::Ai(code, _) | CoreError::Ci(code, _) => code,
         }
     }
 }
