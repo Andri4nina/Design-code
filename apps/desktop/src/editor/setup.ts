@@ -10,6 +10,13 @@ import "@codingame/monaco-vscode-typescript-basics-default-extension";
 import "@codingame/monaco-vscode-json-default-extension";
 import "@codingame/monaco-vscode-python-default-extension";
 import "@codingame/monaco-vscode-rust-default-extension";
+import "@codingame/monaco-vscode-javascript-default-extension";
+import "@codingame/monaco-vscode-html-default-extension";
+import "@codingame/monaco-vscode-css-default-extension";
+import "@codingame/monaco-vscode-markdown-basics-default-extension";
+import "@codingame/monaco-vscode-yaml-default-extension";
+import "@codingame/monaco-vscode-shellscript-default-extension";
+import "@codingame/monaco-vscode-xml-default-extension";
 
 import { initialize } from "@codingame/monaco-vscode-api";
 import { getService, IWorkspaceTrustManagementService } from "@codingame/monaco-vscode-api/services";

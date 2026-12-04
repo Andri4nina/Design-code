@@ -82,8 +82,12 @@ export const ipc = {
     invoke<TaskLink>("task_link_add", { taskId, kind, target }),
   taskLinkRemove: (linkId: string) => invoke<void>("task_link_remove", { linkId }),
   taskEvents: (taskId: string) => invoke<TaskEvent[]>("task_events", { taskId }),
-  /** Crée ou rejoint la branche `feat/…` de la tâche (dossier approuvé uniquement). */
-  taskStart: (id: string) => invoke<StartedTask>("task_start", { id }),
+  /**
+   * Crée ou rejoint la branche `feat/…` de la tâche (dossier approuvé uniquement).
+   * Erreur `git.subfolder` si le dossier est dans un dépôt plus large, sauf `allowParentRepo`.
+   */
+  taskStart: (id: string, allowParentRepo = false) =>
+    invoke<StartedTask>("task_start", { id, allowParentRepo }),
 
   projectDetect: () => invoke<ProjectInfo>("project_detect"),
   /** Lance le serveur de développement ; `onEvent` reçoit la sortie, « prêt » et la fin. */

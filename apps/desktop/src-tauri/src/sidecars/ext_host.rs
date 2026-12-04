@@ -114,8 +114,10 @@ pub fn forced_workspace() -> Option<PathBuf> {
 
 /// Origine du WebView : seule origine autorisée (CORS) à lire les ressources des extensions
 /// (`/vscode-remote-resource` : grammaires, thèmes, configurations de langage).
+///
+/// Serveur Vite en `tauri dev`, fichiers embarqués sinon (y compris `tauri build --debug`).
 pub fn webview_origin() -> &'static str {
-    if cfg!(debug_assertions) {
+    if tauri::is_dev() {
         "http://localhost:1420"
     } else if cfg!(windows) {
         "http://tauri.localhost"
