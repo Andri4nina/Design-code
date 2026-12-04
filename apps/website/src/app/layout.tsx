@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { isProduction, site } from "@/lib/site";
+import { MotionProvider } from "@/components/motion";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -60,7 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-ink-950 font-sans text-ink-100 selection:bg-signal-400/30">
-        {children}
+        <MotionProvider>{children}</MotionProvider>
       </body>
     </html>
   );
