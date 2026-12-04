@@ -135,7 +135,7 @@ export function Segmented<T extends string>({
 export function Logo() {
   return (
     <span className="flex items-center gap-gutter-xs font-display text-title-sm tracking-tight text-ink-100">
-      <LogoMark className="size-4" />
+      <LogoMark className="size-5" />
       DESIGN CODE
     </span>
   );

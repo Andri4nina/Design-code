@@ -38,6 +38,7 @@
         "@tauri-apps/api": "^2",
         "@tauri-apps/plugin-dialog": "2",
         "lucide-react": "^1.87.0",
+        "material-icon-theme": "^5.41.0",
         "monaco-editor": "npm:@codingame/monaco-vscode-editor-api@38.0.0",
         "react": "^19.1.0",
         "react-dom": "^19.1.0",
@@ -266,6 +267,8 @@
 
     "@xterm/xterm": ["@xterm/xterm@6.1.0-beta.304", "", {}, "sha512-Wq9d4qFYslYQBIan+riXotdyurtREc6v+HWdAwV6Y2JSDI9eJ1dkWm/fzYb2rCGgGnM3baiYuSK4Z6OLNKLzDw=="],
 
+    "chroma-js": ["chroma-js@3.3.0", "", {}, "sha512-afEEP0zHO4dxwrqTllKSFWs83+u+htEsmyvSe8IPjKjrfy3qmNk+vpWAdpbA2fJa14LTgkGyemC74J6v3HSUZA=="],
+
     "csstype": ["csstype@3.2.4", "", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
 
     "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
@@ -315,6 +318,8 @@
     "magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 
     "marked": ["marked@14.0.0", "", { "bin": { "marked": "bin/marked.js" } }, "sha512-uIj4+faQ+MgHgwUW1l2PsPglZLOLOT1uErt06dAPtx2kjteLAkbsd/0FiYg/MGS+i7ZKLb7w2WClxHkzOOuryQ=="],
+
+    "material-icon-theme": ["material-icon-theme@5.41.0", "", { "dependencies": { "chroma-js": "^3.3.0" } }, "sha512-IRjOqhhqX0ELmXCVMvNcnLmvE/ARlSTfTF7OtiFQWQSMcD9F0uZSZY/5og+CphDZaIbifITHpNIOldiev7/NYw=="],
 
     "monaco-editor": ["@codingame/monaco-vscode-editor-api@38.0.0", "", { "dependencies": { "@codingame/monaco-vscode-api": "38.0.0" } }, "sha512-VsJyj19VAVasHA+Gg0Br6oO0StwUdfY8BJwuFTx1e3GrMBE+Ac6+SzGwUKyu0gWjO2SFoLW4He3Ul7gKo75o3g=="],
 

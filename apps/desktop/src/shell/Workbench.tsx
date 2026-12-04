@@ -5,7 +5,8 @@ import {
   ChevronDown,
   ChevronsUpDown,
   FlaskConical,
-  FolderOpen,
+  Files,
+  GitBranch,
   GitCommitHorizontal,
   Keyboard,
   LayoutTemplate,
@@ -43,11 +44,11 @@ import { Button } from "./ui";
 type View = "files" | "search" | "preview" | "tasks" | "git" | "tests" | "extensions";
 
 const VIEWS: { id: View; label: string; title: string; icon: LucideIcon; shortcut?: string }[] = [
-  { id: "files", label: "Files", title: "Fichiers et éditeur", icon: FolderOpen, shortcut: "Ctrl+Maj+E" },
+  { id: "files", label: "Files", title: "Fichiers et éditeur", icon: Files, shortcut: "Ctrl+Maj+E" },
   { id: "search", label: "Search", title: "Rechercher dans les fichiers", icon: Search, shortcut: "Ctrl+Maj+F" },
   { id: "preview", label: "Preview", title: "Aperçu web et éditeur visuel", icon: LayoutTemplate },
   { id: "tasks", label: "Tasks", title: "Tableau des tâches", icon: SquareKanban },
-  { id: "git", label: "Git", title: "Contrôle de source", icon: GitCommitHorizontal, shortcut: "Ctrl+Maj+G" },
+  { id: "git", label: "Git", title: "Contrôle de source", icon: GitBranch, shortcut: "Ctrl+Maj+G" },
   { id: "tests", label: "Tests", title: "Tests du projet", icon: FlaskConical },
   { id: "extensions", label: "Ext.", title: "Extensions (Open VSX)", icon: Blocks, shortcut: "Ctrl+Maj+X" },
 ];
@@ -190,7 +191,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       <header className="flex h-10 shrink-0 items-center justify-between gap-gutter-md border-b border-ink-800 bg-ink-900 px-gutter-md">
         <div className="flex min-w-0 items-center gap-gutter-sm">
           <div className="flex items-center gap-gutter-xs border-r border-ink-800 pr-gutter-sm">
-            <LogoMark className="size-4" />
+            <LogoMark className="size-5" />
             <span className="font-display text-title-sm tracking-tight">DESIGN CODE</span>
           </div>
 
@@ -310,13 +311,18 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       )}
 
       <div className="flex min-h-0 flex-1">
-        {/* RAIL DE NAVIGATION (56 px) */}
-        <nav aria-label="Espaces de travail" className="flex w-14 shrink-0 flex-col items-center justify-between border-r border-ink-800 bg-ink-900 py-gutter-sm">
-          <div className="flex w-full flex-col items-center gap-gutter-xs px-gutter-xs">
+        {/* RAIL DE NAVIGATION (64 px, icônes seules) */}
+        <nav aria-label="Espaces de travail" className="flex w-16 shrink-0 flex-col items-center justify-between border-r border-ink-800 bg-ink-900 py-gutter-xs">
+          <div className="flex w-full flex-col items-center">
             {VIEWS.map((v) => (
-              <RailButton key={v.id} active={view === v.id} onClick={() => show(v.id)} icon={v.icon} title={v.shortcut ? `${v.title} (${v.shortcut})` : v.title}>
-                {v.label}
-              </RailButton>
+              <RailButton
+                key={v.id}
+                active={view === v.id}
+                onClick={() => show(v.id)}
+                icon={v.icon}
+                label={v.title}
+                title={v.shortcut ? `${v.title} (${v.shortcut})` : v.title}
+              />
             ))}
           </div>
           <Menu
@@ -336,7 +342,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
                 </ul>
               </div>
             }
-            trigger={<Keyboard className="size-4 text-ink-500" aria-hidden />}
+            trigger={<Keyboard className="size-6 text-ink-500" strokeWidth={1.5} aria-hidden />}
           />
         </nav>
 
@@ -434,27 +440,27 @@ function RailButton({
   active,
   onClick,
   icon: Icon,
+  label,
   title,
-  children,
 }: {
   active: boolean;
   onClick: () => void;
   icon: LucideIcon;
+  label: string;
   title: string;
-  children: ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={title}
+      aria-label={label}
       aria-current={active ? "page" : undefined}
-      className={`flex w-full flex-col items-center gap-0.5 rounded border py-gutter-xs transition-colors duration-100 ${
-        active ? "border-ink-700 bg-ink-800 text-signal-400" : "border-transparent text-ink-500 hover:bg-ink-800 hover:text-ink-100"
+      className={`relative flex h-14 w-full items-center justify-center transition-colors duration-100 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-r ${
+        active ? "text-ink-100 before:bg-signal-400" : "text-ink-500 before:bg-transparent hover:text-ink-100"
       }`}
     >
-      <Icon className="size-[17px]" strokeWidth={1.75} aria-hidden />
-      <span className="text-[10px] leading-3 font-medium">{children}</span>
+      <Icon className="size-6" strokeWidth={1.5} aria-hidden />
     </button>
   );
 }

@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { getService, IFileService } from "@codingame/monaco-vscode-api/services";
 import type * as monaco from "monaco-editor";
+import { ChevronRight, ListCollapse, RefreshCw } from "lucide-react";
+
+import { fileIcon, folderIcon } from "./icons";
 
 type Node = { uri: monaco.Uri; name: string; isDir: boolean };
 
@@ -90,31 +93,47 @@ export function Explorer({
     });
   };
 
+  const refresh = () => [...loaded.current.values()].forEach((dir) => void load(dir));
+  const rootKey = root.toString();
+  const rootOpen = expanded.has(rootKey);
+  const rootName = decodeURIComponent(root.path.replace(/\/$/, "").split("/").pop() ?? "") || root.path;
+
   const renderLevel = (dir: monaco.Uri) => {
     const nodes = children.get(dir.toString());
-    if (!nodes) return <p className="px-3 py-1 text-ink-500">…</p>;
-    if (nodes.length === 0) return <p className="px-3 py-1 text-ink-500 italic">vide</p>;
+    if (!nodes) return <p className="h-[22px] pl-gutter-lg leading-[22px] text-ink-500">…</p>;
+    if (nodes.length === 0) return <p className="h-[22px] pl-gutter-lg leading-[22px] text-ink-500 italic">vide</p>;
     return (
-      <ul>
+      <ul role="group">
         {nodes.map((node) => {
           const key = node.uri.toString();
           const open = expanded.has(key);
           return (
-            <li key={key}>
+            <li key={key} role="treeitem" aria-expanded={node.isDir ? open : undefined} aria-selected={key === activeKey}>
               <button
                 type="button"
                 title={node.uri.path}
                 onClick={() => (node.isDir ? toggle(node) : onOpen(node.uri))}
-                className={`flex w-full items-center gap-1.5 truncate px-2 py-0.5 text-left transition-colors ${
-                  key === activeKey ? "bg-ink-800 text-ink-100" : "text-ink-300 hover:bg-ink-900 hover:text-ink-100"
+                className={`flex h-[22px] w-full items-center gap-1.5 pr-gutter-sm pl-1 text-left outline-none focus-visible:ring-1 focus-visible:ring-signal-400/60 focus-visible:ring-inset ${
+                  key === activeKey ? "bg-ink-800 text-ink-100" : "text-ink-300 hover:bg-ink-850 hover:text-ink-100"
                 }`}
               >
-                <span className="w-3 shrink-0 text-ink-500" aria-hidden>
-                  {node.isDir ? (open ? "▾" : "▸") : ""}
-                </span>
+                {node.isDir ? (
+                  <ChevronRight
+                    className={`size-4 shrink-0 text-ink-500 transition-transform duration-100 ${open ? "rotate-90" : ""}`}
+                    aria-hidden
+                  />
+                ) : (
+                  <span className="w-4 shrink-0" aria-hidden />
+                )}
+                <img
+                  src={node.isDir ? folderIcon(node.name, open) : fileIcon(node.name)}
+                  alt=""
+                  draggable={false}
+                  className="size-4 shrink-0"
+                />
                 <span className="truncate">{node.name}</span>
               </button>
-              {node.isDir && open && <div className="pl-3">{renderLevel(node.uri)}</div>}
+              {node.isDir && open && <div className="ml-[11px] border-l border-ink-800/80 hover:border-ink-600">{renderLevel(node.uri)}</div>}
             </li>
           );
         })}
@@ -123,9 +142,44 @@ export function Explorer({
   };
 
   return (
-    <nav aria-label="Explorateur" className="min-h-0 flex-1 overflow-auto py-1 font-mono text-[12px]">
-      {error && <p className="px-3 py-1 text-flare-400">{error}</p>}
-      {renderLevel(root)}
-    </nav>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="group flex h-[22px] shrink-0 items-center pr-gutter-xs">
+        <button
+          type="button"
+          onClick={() => setExpanded((s) => (s.has(rootKey) ? new Set() : new Set([rootKey])))}
+          aria-expanded={rootOpen}
+          className="flex min-w-0 flex-1 items-center gap-1 pl-1 text-left text-label-sm font-semibold tracking-wide text-ink-100 uppercase"
+        >
+          <ChevronRight className={`size-4 shrink-0 transition-transform duration-100 ${rootOpen ? "rotate-90" : ""}`} aria-hidden />
+          <span className="truncate">{rootName}</span>
+        </button>
+        <span className="hidden items-center group-focus-within:flex group-hover:flex">
+          <ToolButton label="Actualiser l'explorateur" onClick={refresh}>
+            <RefreshCw className="size-3.5" aria-hidden />
+          </ToolButton>
+          <ToolButton label="Réduire les dossiers" onClick={() => setExpanded(new Set([rootKey]))}>
+            <ListCollapse className="size-3.5" aria-hidden />
+          </ToolButton>
+        </span>
+      </div>
+      <nav aria-label="Explorateur" role="tree" className="min-h-0 flex-1 overflow-auto pb-gutter-sm text-[13px]">
+        {error && <p className="px-gutter-md py-1 text-flare-400">{error}</p>}
+        {rootOpen && renderLevel(root)}
+      </nav>
+    </div>
+  );
+}
+
+function ToolButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="flex size-5 items-center justify-center rounded-sm text-ink-300 hover:bg-ink-700 hover:text-ink-100"
+    >
+      {children}
+    </button>
   );
 }
