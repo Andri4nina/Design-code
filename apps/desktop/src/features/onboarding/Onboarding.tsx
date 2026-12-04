@@ -144,7 +144,7 @@ export function WelcomeDialog({ onClose, onWhatsNew }: { onClose: () => void; on
           >
             <Compass className="size-5 text-signal-400" aria-hidden />
             <span className="text-label-md text-ink-100">Je découvre Design Code</span>
-            <span className="text-body-sm text-ink-300">Visite guidée de l&apos;interface en 1 minute, pas à pas.</span>
+            <span className="text-body-sm text-ink-300">Visite guidée de l&apos;interface, pas à pas.</span>
           </button>
           <button
             type="button"

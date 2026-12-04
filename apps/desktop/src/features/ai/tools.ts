@@ -49,7 +49,7 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.
 export function resolvePath(root: monaco.Uri, path: string): monaco.Uri {
   const clean = path
     .replace(/\\/g, "/")
-    .replace(/^\.\/?/, "")
+    .replace(/^\.(\/|$)/, "")
     .trim();
   if (/^([a-zA-Z]:|\/)/.test(clean)) throw new Error(`Chemin absolu refusé : utilisez un chemin relatif au projet (${path}).`);
   const parts: string[] = [];
@@ -78,8 +78,8 @@ async function readText(uri: monaco.Uri): Promise<string | null> {
   }
 }
 
-/** Écrit `text` : via le modèle de l'éditeur si le fichier existe, sinon en le créant. */
-async function writeText(uri: monaco.Uri, text: string, exists: boolean) {
+/** Écrit `text` (crée le fichier s'il n'existe pas) ; refuse si l'éditeur a des modifications non enregistrées. */
+export async function writeText(uri: monaco.Uri, text: string, exists: boolean) {
   if (!exists) {
     const files = await getService(IFileService);
     await files.createFile(uri as never, VSBuffer.fromString(text), { overwrite: false });
@@ -88,9 +88,13 @@ async function writeText(uri: monaco.Uri, text: string, exists: boolean) {
   const ref = await monaco.editor.createModelReference(uri);
   try {
     if (ref.object.isDirty()) throw new Error("Le fichier a des modifications non enregistrées : enregistrez-le d'abord (Ctrl+S).");
+    // Le modèle gardé en mémoire peut être en retard sur le disque (fichier modifié ailleurs) :
+    // relu d'abord, sinon un contenu identique au modèle ne serait jamais enregistré.
+    await ref.object.resolve({ forceReadFromFile: true } as never);
     const model = ref.object.textEditorModel!;
+    // Par le modèle de l'éditeur : Ctrl+Z annule la modification.
     model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
-    await ref.object.save();
+    if (ref.object.isDirty()) await ref.object.save();
   } finally {
     ref.dispose();
   }

@@ -39,6 +39,16 @@ export const TOUR: TourStep[] = [
     text: "Vitest, Jest, bun test ou cargo test : lancez-les et allez directement à la ligne qui échoue.",
   },
   {
+    target: "rail.quality",
+    title: "Qualité du code",
+    text: "Lance les analyseurs déjà configurés dans le projet (ESLint, TypeScript, cargo clippy) et liste les problèmes par fichier. L'IA peut proposer la correction.",
+  },
+  {
+    target: "rail.ci",
+    title: "CI/CD",
+    text: "Suivez les exécutions GitHub Actions du dépôt, relancez les jobs en échec, ou créez un workflow adapté au projet.",
+  },
+  {
     target: "rail.extensions",
     title: "Extensions",
     text: "Les extensions VS Code du registre Open VSX : thèmes, langages, outils (Ctrl+Maj+X).",
@@ -116,6 +126,19 @@ export function markSeen(onboarded: boolean) {
 
 /** Nouveautés par version (la plus récente d'abord). Uniquement ce qui existe vraiment dans l'application. */
 export const WHATS_NEW: { version: string; items: { title: string; text: string }[] }[] = [
+  {
+    version: "0.17.0",
+    items: [
+      {
+        title: "Qualité du code",
+        text: "Nouvelle vue Qualité : ESLint, TypeScript et cargo clippy, déjà configurés dans le projet, sont lancés en un clic. Les problèmes sont regroupés par fichier, filtrables par gravité, et « Corriger avec l'IA » propose la correction.",
+      },
+      {
+        title: "CI/CD avec GitHub Actions",
+        text: "Nouvelle vue CI/CD : exécutions du dépôt, jobs et étapes en échec, journal, relance des échecs. « Créer un workflow » prépare un fichier adapté au projet (installation, lint, types, tests, build), montré en diff avant écriture.",
+      },
+    ],
+  },
   {
     version: "0.16.0",
     items: [
