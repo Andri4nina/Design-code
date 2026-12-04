@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LogoMark } from "./logo-mark";
 
 export function Tag({ tone, children, title }: { tone: "ok" | "info" | "warn" | "err"; children: ReactNode; title?: string }) {
   const tones = {
@@ -47,7 +48,7 @@ export function Button({
 export function Logo() {
   return (
     <span className="flex items-center gap-2.5 font-mono text-xs tracking-[0.2em] text-ink-100">
-      <span className="size-2 bg-signal-400" aria-hidden />
+      <LogoMark className="size-4" />
       DESIGN CODE
     </span>
   );

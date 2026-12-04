@@ -10,6 +10,9 @@ import { EditorArea } from "../features/editor/EditorArea";
 import { Explorer } from "../features/explorer/Explorer";
 import { ExtensionsPanel } from "../features/extensions/ExtensionsPanel";
 import { PreviewPanel } from "../features/preview/PreviewPanel";
+import { DiffView, type DiffTarget } from "../features/scm/DiffView";
+import { ScmPanel } from "../features/scm/ScmPanel";
+import { useScm } from "../features/scm/useScm";
 import { SearchPanel } from "../features/search/SearchPanel";
 import { TaskBoard } from "../features/tasks/TaskBoard";
 import { TerminalPanel } from "../features/terminal/TerminalPanel";
@@ -17,9 +20,9 @@ import { TestsPanel } from "../features/tests/TestsPanel";
 import { errorMessage, type ExtHostInfo, type Workspace } from "../ipc";
 import { Button, Logo, Tag } from "./ui";
 
-type SideView = "explorer" | "search";
-/** Zone centrale : éditeur, tâches, aperçu ou tests (tous montés sauf les tâches). */
-type CenterView = "editor" | "tasks" | "preview" | "tests";
+type SideView = "explorer" | "search" | "scm";
+/** Zone centrale : éditeur, tâches, aperçu, tests ou diff Git (tous montés sauf les tâches et le diff). */
+type CenterView = "editor" | "tasks" | "preview" | "tests" | "diff";
 
 /** Raccourcis globaux, interceptés avant l'éditeur et le terminal. */
 type Shortcut = { match: (e: KeyboardEvent) => boolean; run: () => void };
@@ -36,6 +39,16 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
   const [searchFocus, setSearchFocus] = useState(0);
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [center, setCenter] = useState<CenterView>("editor");
+  const [diff, setDiff] = useState<DiffTarget | null>(null);
+  const scm = useScm(workspace.trusted);
+  const showDiff = (target: DiffTarget) => {
+    setDiff(target);
+    setCenter("diff");
+  };
+  const closeDiff = () => {
+    setDiff(null);
+    setCenter("editor");
+  };
 
   useEffect(() => {
     setupEditor({
@@ -71,6 +84,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       },
     },
     { id: "dc.explorer", label: "Afficher l'explorateur (Ctrl+Maj+E)", run: () => setSide("explorer") },
+    { id: "dc.scm", label: "Afficher le contrôle de source Git (Ctrl+Maj+G)", run: () => setSide("scm") },
     {
       id: "dc.tasks",
       label: "Afficher / masquer les tâches",
@@ -115,6 +129,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
         },
       },
       { match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyE", run: () => setSide("explorer") },
+      { match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyG", run: () => setSide("scm") },
       { match: (e) => ctrl(e) && e.code === "Backquote", run: () => setTerminalOpen((o) => !o) },
     ];
     const onKey = (e: KeyboardEvent) => {
@@ -225,6 +240,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
             <div className="flex items-center gap-4 border-b border-ink-800 px-4 py-2.5">
               {sideTab("explorer", "EXPLORATEUR", "Explorateur (Ctrl+Maj+E)")}
               {sideTab("search", "RECHERCHE", "Rechercher dans les fichiers (Ctrl+Maj+F)")}
+              {sideTab("scm", "GIT", "Contrôle de source (Ctrl+Maj+G)")}
               {side === "explorer" && workspace.trusted && (
                 <button
                   type="button"
@@ -242,6 +258,15 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
             </div>
             <div className={side === "search" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
               <SearchPanel root={session.root} onOpen={openFile} focusSignal={searchFocus} />
+            </div>
+            <div className={side === "scm" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <ScmPanel
+                scm={scm}
+                trusted={workspace.trusted}
+                visible={side === "scm"}
+                selected={center === "diff" && diff ? { path: diff.change.path, staged: diff.staged } : null}
+                onDiff={(change, staged) => showDiff({ change, staged })}
+              />
             </div>
           </section>
           <div className="flex min-w-0 flex-1 flex-col">
@@ -261,6 +286,17 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
                 onError={onError}
               />
             </div>
+            {center === "diff" && diff && scm.status && (
+              <DiffView
+                key={`${diff.staged}-${diff.change.path}`}
+                workspaceRoot={session.root}
+                repoRoot={scm.status.root}
+                target={diff}
+                onOpenFile={(uri) => openFile(uri)}
+                onClose={closeDiff}
+                onError={onError}
+              />
+            )}
             {center === "tasks" && (
               <TaskBoard
                 root={session.root}
@@ -284,6 +320,27 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
           {error ? "L'éditeur n'a pas pu démarrer." : "Connexion à l'Extension Host…"}
         </div>
       )}
+
+      <footer className="flex h-6 shrink-0 items-center gap-4 border-t border-ink-800 px-3 font-mono text-[11px] text-ink-500">
+        {scm.status && (
+          <button
+            type="button"
+            onClick={() => setSide("scm")}
+            title={`Dépôt : ${scm.status.root} — contrôle de source (Ctrl+Maj+G)`}
+            className="flex items-center gap-1.5 hover:text-ink-100"
+          >
+            <span className="text-signal-400">⎇</span>
+            {scm.status.branch ?? "HEAD détachée"}
+            {scm.status.changes.length > 0 && <span>· {scm.status.changes.length} modif.</span>}
+            {scm.status.ahead > 0 && <span>↑{scm.status.ahead}</span>}
+            {scm.status.behind > 0 && <span>↓{scm.status.behind}</span>}
+          </button>
+        )}
+        {!workspace.trusted && <span>Git désactivé (mode restreint)</span>}
+        <span className="ml-auto truncate" title={workspace.path}>
+          {workspace.path}
+        </span>
+      </footer>
     </div>
   );
 }

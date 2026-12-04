@@ -11,6 +11,7 @@ pub mod ext_host;
 pub mod git;
 pub mod preview;
 pub mod runs;
+pub mod scm;
 pub mod tasks;
 pub mod testing;
 pub mod visual;

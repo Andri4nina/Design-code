@@ -2,6 +2,7 @@
 // Les types viennent de `./generated`, produits par `cargo test -p dc-core` : ne pas les écrire à la main.
 import { Channel, invoke } from "@tauri-apps/api/core";
 
+import type { ChangeKind } from "./generated/ChangeKind";
 import type { ClassValue } from "./generated/ClassValue";
 import type { ElementSource } from "./generated/ElementSource";
 import type { ExtHostInfo } from "./generated/ExtHostInfo";
@@ -11,6 +12,10 @@ import type { PreviewEvent } from "./generated/PreviewEvent";
 import type { PreviewLog } from "./generated/PreviewLog";
 import type { PreviewStatus } from "./generated/PreviewStatus";
 import type { ProjectInfo } from "./generated/ProjectInfo";
+import type { ScmChange } from "./generated/ScmChange";
+import type { ScmCommit } from "./generated/ScmCommit";
+import type { ScmRev } from "./generated/ScmRev";
+import type { ScmStatus } from "./generated/ScmStatus";
 import type { SourceLocation } from "./generated/SourceLocation";
 import type { StartedTask } from "./generated/StartedTask";
 import type { Task } from "./generated/Task";
@@ -32,6 +37,7 @@ import type { VisualTarget } from "./generated/VisualTarget";
 import type { Workspace } from "./generated/Workspace";
 
 export type {
+  ChangeKind,
   ClassValue,
   ElementSource,
   ExtHostInfo,
@@ -41,6 +47,10 @@ export type {
   PreviewLog,
   PreviewStatus,
   ProjectInfo,
+  ScmChange,
+  ScmCommit,
+  ScmRev,
+  ScmStatus,
   SourceLocation,
   StartedTask,
   Task,
@@ -135,6 +145,18 @@ export const ipc = {
   /** Remplacement (positions UTF-16) qui donne `classes` à l'élément ; `null` : rien à changer. */
   visualSetClasses: (source: string, line: number, column: number, classes: string) =>
     invoke<TextEdit | null>("visual_set_classes", { source, line, column, classes }),
+
+  // Contrôle de source (dossier approuvé uniquement). Chemins relatifs à la racine du dépôt.
+  scmStatus: () => invoke<ScmStatus>("scm_status"),
+  /** Ajoute à l'index les fichiers indiqués, ou toutes les modifications sans argument. */
+  scmStage: (paths?: string[]) => invoke<void>("scm_stage", { paths: paths ?? null }),
+  scmUnstage: (paths: string[]) => invoke<void>("scm_unstage", { paths }),
+  /** Annule les modifications non indexées de fichiers suivis (irréversible : confirmer avant). */
+  scmDiscard: (paths: string[]) => invoke<void>("scm_discard", { paths }),
+  /** Contenu du fichier au dernier commit ou dans l'index ; `null` s'il n'y existe pas. */
+  scmShow: (path: string, rev: ScmRev) => invoke<string | null>("scm_show", { path, rev }),
+  scmCommit: (message: string) => invoke<ScmCommit>("scm_commit", { message }),
+  scmLog: (limit = 30) => invoke<ScmCommit[]>("scm_log", { limit }),
 };
 
 /** Message lisible d'une erreur quelconque (commande Rust, exception JS…). */
