@@ -330,6 +330,7 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 | --- | --- | --- | --- |
 | M8 ✅ | **Tests du projet** | détection Vitest / Jest / bun test / cargo test, exécution supervisée, résultats par fichier, ligne en cause cliquable (voir §11 octies) | 0.10.0 |
 | M9 ✅ (v1) | **Éditeur visuel** | projets Vite + React + Tailwind : sélection d'un élément dans l'aperçu, inspecteur de classes, aperçu temporaire, diff puis écriture dans le code (voir §11 decies) | 0.11.0 |
+| M10 ✅ | **Contrôle de source** | panneau Git : fichiers modifiés (index / copie de travail), ajout et retrait de l'index, annulation confirmée, diff côte à côte, commit, historique, branche dans la barre d'état ; logo DC (voir §11 undecies) | 0.12.0 |
 
 ---
 
@@ -427,6 +428,16 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - Vérifié dans l'application (WebView2 + CDP, mode développement) sur un projet Vite 8 + React + Tailwind 4 : 9 éléments instrumentés ; sélection du titre → classes lues dans le source ; taille et marge modifiées, aperçu temporaire, écriture → fichier modifié et page mise à jour (48 px) ; annulation ; boucle (×3) ; expression refusée ; `className` ajouté sur un élément qui n'en avait pas ; fichier non enregistré dans l'éditeur → refus sans écriture ; reprise après rechargement de la fenêtre. Une fois sur deux lancements, le cadre s'est chargé avant que le serveur ne réponde (page d'erreur) : le panneau recharge maintenant le cadre une fois si le script de sélection ne s'est pas annoncé après 10 s. **Non vérifié** : build de production (CSP — `postMessage` n'en dépend pas, le cadre est autorisé par `frame-src`), pnpm/yarn, un vrai projet de taille réelle, Linux/macOS.
 
 ![Éditeur visuel](images/m9-editeur-visuel.png)
+
+## 11 undecies. Constats de M10 — contrôle de source (4 décembre 2026)
+
+- **Git de l'utilisateur** (`dc-core::scm`) : `git status --porcelain=v2 --branch -z` (chemins bruts, renommages, conflits, dépôt sans commit), `add -A`, `restore --staged` (ou `rm --cached` sans commit), `restore --worktree`, `show HEAD:` / `show :`, `commit -m`, `log -z`. Aucune opération réseau (push/pull : terminal).
+- **Mode restreint** : toutes les commandes Git sont refusées tant que le dossier n'est pas approuvé, `git status` compris : la configuration d'un dépôt (`core.fsmonitor`, filtres, hooks) peut exécuter du code.
+- **Chemins** relatifs à la racine du dépôt (le dossier ouvert peut en être un sous-dossier) ; refus des chemins absolus, `..`, `\`, `:` et de ceux qui commencent par `-`, puis `--` avant la liste.
+- **Annuler des modifications** : fichiers suivis uniquement, après confirmation ; un fichier non suivi n'est jamais supprimé par le panneau.
+- **Diff** : indexé = dernier commit ↔ index ; non indexé = index ↔ fichier, côté droit modifiable (même modèle que l'onglet de l'éditeur, Ctrl+S, extensions).
+- **Rafraîchissement** : toutes les 3 s tant que la fenêtre a le focus, au retour du focus et après chaque opération.
+- Vérifié dans l'application (WebView2 + CDP, mode développement) sur un dépôt de démonstration : mode restreint → « Git désactivé » ; après approbation, branche, 1 fichier indexé et 3 modifications (M, U, D) ; diff de `src/math.ts` (coloration TypeScript, ajouts surlignés) ; ajout d'un fichier puis « tout indexer » ; commit depuis le panneau → commit réel dans le dépôt (4 fichiers), historique mis à jour ; modification faite hors de l'IDE détectée. Tests `dc-core` : 8 scénarios (index, renommage, versions, annulation, commit, dépôt vide, sous-dossier, chemins refusés). **Non vérifié** : la confirmation native d'annulation (boîte de dialogue système, couverte par les tests côté Rust), Linux/macOS, gros dépôts.
 
 ## 12. Questions encore ouvertes
 

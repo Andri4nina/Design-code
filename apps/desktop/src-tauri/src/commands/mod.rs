@@ -2,6 +2,7 @@
 //! Toutes les erreurs sont des `IpcError` (`{ code, message }`).
 
 pub mod preview;
+pub mod scm;
 pub mod tasks;
 pub mod tests;
 pub mod visual;
