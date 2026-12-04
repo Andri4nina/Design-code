@@ -1,0 +1,85 @@
+mod commands;
+mod sidecars;
+mod state;
+
+use dc_core::Workspaces;
+use sidecars::ext_host::{self, ExtHostDirs, ExtHostState};
+use sidecars::preview::PreviewState;
+use state::CurrentWorkspace;
+use tauri::{Manager, RunEvent};
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let app = tauri::Builder::default()
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .level(log::LevelFilter::Info)
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .manage(ExtHostState::default())
+        .manage(CurrentWorkspace::default())
+        .manage(PreviewState::default())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+
+            // Base globale (workspaces, réglages) : sans elle l'application ne démarre pas.
+            let workspaces = Workspaces::open(&data_dir)?;
+            let initial = match ext_host::forced_workspace() {
+                Some(folder) => Some(folder),
+                None => workspaces
+                    .last_existing()?
+                    .map(|w| std::path::PathBuf::from(w.path)),
+            };
+            if let Some(folder) = initial {
+                match workspaces.open_folder(&folder) {
+                    Ok(w) => {
+                        log::info!("workspace « {} » ({})", w.name, w.id);
+                        app.state::<CurrentWorkspace>().set(Some(w));
+                    }
+                    Err(e) => log::warn!("workspace {} non ouvert : {e}", folder.display()),
+                }
+            }
+            app.manage(workspaces);
+
+            // Démarré avant l'affichage : le WebView reçoit l'état final via `ext_host_info`.
+            let dirs = ExtHostDirs::resolve(&data_dir, app.path().resource_dir().ok());
+            log::info!(
+                "extension host : serveur {}, extensions {}",
+                dirs.server.display(),
+                dirs.extensions.display()
+            );
+            app.state::<ExtHostState>().start(dirs);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::ext_host_info,
+            commands::workspace_current,
+            commands::workspace_open,
+            commands::workspace_close,
+            commands::workspace_recent,
+            commands::workspace_set_trust,
+            commands::tasks::tasks_list,
+            commands::tasks::task_create,
+            commands::tasks::task_update,
+            commands::tasks::task_move,
+            commands::tasks::task_delete,
+            commands::tasks::task_link_add,
+            commands::tasks::task_link_remove,
+            commands::tasks::task_events,
+            commands::tasks::task_start,
+            commands::preview::project_detect,
+            commands::preview::preview_start,
+            commands::preview::preview_stop,
+            commands::preview::preview_attach,
+        ])
+        .build(tauri::generate_context!())
+        .expect("erreur au démarrage de Design Code");
+
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event {
+            handle.state::<PreviewState>().stop();
+            handle.state::<ExtHostState>().stop();
+        }
+    });
+}

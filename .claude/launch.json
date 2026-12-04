@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "desktop-web", "runtimeExecutable": "bun", "runtimeArgs": ["--cwd", "apps/desktop", "run", "dev"], "port": 1420 }
+  ]
+}
