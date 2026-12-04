@@ -25,7 +25,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const target = join(root, "src-tauri", "ext-host");
 
 const platform = { win32: "win32", linux: "linux", darwin: "darwin" }[process.platform];
-const arch = { x64: "x64", arm64: "arm64" }[process.arch];
+// DC_REH_ARCH : architecture cible différente de celle de la machine (build macOS Intel sur Apple Silicon).
+const arch = { x64: "x64", arm64: "arm64" }[process.env.DC_REH_ARCH ?? process.arch];
 if (!platform || !arch) throw new Error(`Plateforme non supportée : ${process.platform}-${process.arch}`);
 
 const asset = `vscodium-reh-${platform}-${arch}-${VSCODIUM_VERSION}.tar.gz`;
@@ -81,7 +82,9 @@ console.log(`✓ Serveur VSCodium ${product.version} aligné sur le client VS Co
 
 const node = join(target, process.platform === "win32" ? "node.exe" : "node");
 const extensionsDir = join(target, "user-extensions");
-for (const id of TEST_EXTENSIONS) {
+// Build d'installeur (CI) : les extensions de test ne sont pas embarquées, inutile de les installer.
+const testExtensions = process.env.DC_SKIP_TEST_EXTENSIONS ? [] : TEST_EXTENSIONS;
+for (const id of testExtensions) {
   console.log(`→ installation ${id} (Open VSX)`);
   execFileSync(node, [join(target, "out", "server-main.js"), "--extensions-dir", extensionsDir, "--install-extension", id], {
     cwd: target,
