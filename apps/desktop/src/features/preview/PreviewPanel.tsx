@@ -3,11 +3,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { OpenOptions } from "../../editor/tabs";
 import { errorMessage, ipc, type PreviewEvent, type PreviewLog, type PreviewStatus, type ProjectInfo } from "../../ipc";
-import { Button, Tag } from "../../shell/ui";
+import { Monitor, MousePointer2, Play, RotateCw, Smartphone, Square, Tablet } from "lucide-react";
+
+import { Button, Segmented, Tag } from "../../shell/ui";
 import { Inspector, type PickedElement } from "../visual/Inspector";
 
 const FRAMEWORK_LABEL = { vite: "Vite", next: "Next.js", other: "script dev" } as const;
 const MAX_LOGS = 500;
+
+type Device = "desktop" | "tablet" | "mobile";
+/** Largeur du cadre par appareil (classes Tailwind statiques). */
+const DEVICE_FRAME: Record<Device, string> = {
+  desktop: "w-full",
+  tablet: "w-[768px] max-w-full",
+  mobile: "w-[390px] max-w-full",
+};
 
 type State = { phase: "idle" | "starting" | "ready" | "exited"; url: string | null; exitCode: number | null };
 
@@ -49,6 +59,8 @@ export function PreviewPanel({
   const overlayReady = overlayLoads > 0;
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<PickedElement | null>(null);
+  const [device, setDevice] = useState<Device>("desktop");
+  const [consoleOpen, setConsoleOpen] = useState(true);
 
   const onEvent = useCallback((e: PreviewEvent) => {
     if (e.type === "log") {
@@ -165,25 +177,33 @@ export function PreviewPanel({
         ? `Dépendances absentes : lancez « ${info.command?.split(" ")[0] ?? "npm"} install » dans le terminal.`
         : null;
 
+  const live = state.url !== null && running;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b border-ink-800 px-4 py-2 text-xs">
+      <div className="flex h-10 shrink-0 items-center gap-gutter-sm border-b border-ink-800 bg-ink-900 px-gutter-md">
         {info?.framework && <Tag tone="info">{FRAMEWORK_LABEL[info.framework]}</Tag>}
-        <span className="min-w-0 truncate font-mono text-[11px] text-ink-300" title={command ?? info?.command ?? ""}>
+        <span className="min-w-0 truncate font-mono text-code-sm text-ink-300" title={command ?? info?.command ?? ""}>
           {command ?? info?.command ?? "—"}
         </span>
         {state.phase === "starting" && <Tag tone="info">démarrage…</Tag>}
         {state.phase === "ready" && <Tag tone="ok">en ligne</Tag>}
         {state.phase === "exited" && <Tag tone="warn">arrêté{state.exitCode != null ? ` (code ${state.exitCode})` : ""}</Tag>}
-        <span className="ml-auto flex shrink-0 gap-2">
-          {state.url && running && (
+        <span className="ml-auto flex shrink-0 items-center gap-gutter-xs">
+          {live && (
             <>
-              <span className="self-center font-mono text-[11px] text-ink-500">{state.url}</span>
-              <Button onClick={reload} title="Recharger la page">
-                Recharger
-              </Button>
+              <Segmented
+                label="Taille de l'aperçu"
+                value={device}
+                onChange={setDevice}
+                options={[
+                  { value: "desktop", label: "Bureau", icon: <Monitor className="size-3.5" aria-hidden /> },
+                  { value: "tablet", label: "Tablette", icon: <Tablet className="size-3.5" aria-hidden /> },
+                  { value: "mobile", label: "Mobile", icon: <Smartphone className="size-3.5" aria-hidden /> },
+                ]}
+              />
               <Button
-                variant={selecting ? "primary" : "ghost"}
+                variant={selecting ? "primary" : "secondary"}
                 onClick={() => setSelecting((s) => !s)}
                 disabled={!overlayReady}
                 title={
@@ -194,66 +214,110 @@ export function PreviewPanel({
                       : "En attente du script de sélection dans la page…"
                 }
               >
+                <MousePointer2 className="size-3.5" aria-hidden />
                 Sélectionner
               </Button>
             </>
           )}
           {running ? (
-            <Button onClick={stop}>Arrêter</Button>
+            <Button onClick={stop}>
+              <Square className="size-3" aria-hidden />
+              Arrêter
+            </Button>
           ) : (
             <Button variant="primary" onClick={() => void start()} disabled={blocked !== null} title={blocked ?? undefined}>
+              <Play className="size-3.5" aria-hidden />
               Démarrer l&apos;aperçu
             </Button>
           )}
         </span>
       </div>
 
-      <div className="flex min-h-0 flex-1 bg-ink-900/40">
-        {state.url && running ? (
-          <>
-            <iframe
-              ref={frame}
-              key={frameKey}
-              src={state.url}
-              title="Aperçu du projet"
-              className="min-w-0 flex-1 border-0 bg-white"
-            />
-            {picked && (
-              <Inspector
-                root={root}
-                element={picked}
-                onPreview={(className) => send(className === null ? { type: "endPreview" } : { type: "preview", className })}
-                onClose={() => {
-                  send({ type: "clear" });
-                  setPicked(null);
-                }}
-                onOpen={onOpen}
-                onError={onError}
-              />
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-ink-950 bg-[radial-gradient(var(--color-ink-800)_1px,transparent_1px)] bg-size-[16px_16px] p-gutter-lg">
+            {live && state.url ? (
+              <div
+                className={`flex min-h-0 flex-col overflow-hidden rounded-md border border-ink-700 bg-ink-900 shadow-2xl shadow-ink-950 transition-[width] duration-200 ${DEVICE_FRAME[device]}`}
+              >
+                <div className="flex h-8 shrink-0 items-center gap-gutter-sm border-b border-ink-800 px-gutter-sm">
+                  <span className="flex gap-1" aria-hidden>
+                    <span className="size-2.5 rounded-full bg-ink-700" />
+                    <span className="size-2.5 rounded-full bg-ink-700" />
+                    <span className="size-2.5 rounded-full bg-ink-700" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate rounded-sm bg-ink-950 px-gutter-sm py-0.5 text-center font-mono text-code-sm text-ink-300">
+                    {state.url}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={reload}
+                    aria-label="Recharger la page"
+                    title="Recharger la page"
+                    className="flex size-6 items-center justify-center rounded-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100"
+                  >
+                    <RotateCw className="size-3.5" aria-hidden />
+                  </button>
+                </div>
+                <iframe
+                  ref={frame}
+                  key={frameKey}
+                  src={state.url}
+                  title="Aperçu du projet"
+                  className="min-h-0 w-full flex-1 border-0 bg-white"
+                />
+              </div>
+            ) : (
+              <div className="flex flex-1 items-center justify-center px-8 text-center text-body-md text-ink-500">
+                {state.phase === "starting"
+                  ? "Démarrage du serveur de développement…"
+                  : (blocked ?? "Démarrez l'aperçu pour afficher le projet ici.")}
+              </div>
             )}
-          </>
-        ) : (
-          <div className="flex flex-1 items-center justify-center px-8 text-center text-sm text-ink-500">
-            {state.phase === "starting"
-              ? "Démarrage du serveur de développement…"
-              : (blocked ?? "Démarrez l'aperçu pour afficher le projet ici.")}
           </div>
-        )}
-      </div>
 
-      <div className="h-44 shrink-0 overflow-auto border-t border-ink-800 bg-ink-950 px-4 py-2 font-mono text-[11px] leading-relaxed">
-        {logs.length === 0 && <p className="text-ink-500">Sortie du serveur.</p>}
-        {logs.map((l, i) => (
-          <p
-            key={i}
-            className={`break-all whitespace-pre-wrap ${
-              l.stream === "stderr" ? "text-flare-400" : l.stream === "system" ? "text-signal-400" : "text-ink-300"
-            }`}
-          >
-            {l.line}
-          </p>
-        ))}
-        <div ref={logEnd} />
+          <div className="shrink-0 border-t border-ink-800 bg-ink-900">
+            <button
+              type="button"
+              onClick={() => setConsoleOpen((o) => !o)}
+              aria-expanded={consoleOpen}
+              className="flex h-8 w-full items-center gap-gutter-sm px-gutter-md text-left text-label-sm tracking-wider text-ink-300 uppercase hover:text-ink-100"
+            >
+              {consoleOpen ? "▾" : "▸"} Console du serveur
+              <span className="font-mono text-code-sm tracking-normal text-ink-500 normal-case">{logs.length} lignes</span>
+            </button>
+            {consoleOpen && (
+              <div className="h-40 overflow-auto bg-ink-950 px-gutter-md py-gutter-xs font-mono text-code-sm">
+                {logs.length === 0 && <p className="text-ink-500">Sortie du serveur.</p>}
+                {logs.map((l, i) => (
+                  <p
+                    key={i}
+                    className={`break-all whitespace-pre-wrap ${
+                      l.stream === "stderr" ? "text-flare-400" : l.stream === "system" ? "text-signal-400" : "text-ink-300"
+                    }`}
+                  >
+                    {l.line}
+                  </p>
+                ))}
+                <div ref={logEnd} />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {live && picked && (
+          <Inspector
+            root={root}
+            element={picked}
+            onPreview={(className) => send(className === null ? { type: "endPreview" } : { type: "preview", className })}
+            onClose={() => {
+              send({ type: "clear" });
+              setPicked(null);
+            }}
+            onOpen={onOpen}
+            onError={onError}
+          />
+        )}
       </div>
     </div>
   );

@@ -157,6 +157,9 @@ export const ipc = {
   scmShow: (path: string, rev: ScmRev) => invoke<string | null>("scm_show", { path, rev }),
   scmCommit: (message: string) => invoke<ScmCommit>("scm_commit", { message }),
   scmLog: (limit = 30) => invoke<ScmCommit[]>("scm_log", { limit }),
+  scmBranches: () => invoke<string[]>("scm_branches"),
+  /** Bascule sur une branche locale existante (confirmer avant). */
+  scmCheckout: (branch: string) => invoke<void>("scm_checkout", { branch }),
 };
 
 /** Message lisible d'une erreur quelconque (commande Rust, exception JS…). */

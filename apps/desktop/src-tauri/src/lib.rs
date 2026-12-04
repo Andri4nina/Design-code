@@ -88,6 +88,8 @@ pub fn run() {
             commands::scm::scm_show,
             commands::scm::scm_commit,
             commands::scm::scm_log,
+            commands::scm::scm_branches,
+            commands::scm::scm_checkout,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Design Code");

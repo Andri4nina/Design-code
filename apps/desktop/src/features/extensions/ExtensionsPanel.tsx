@@ -243,7 +243,7 @@ export function ExtensionsPanel({ authority, trusted }: { authority: string; tru
   );
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-ink-800">
+    <aside className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-4 border-b border-ink-800 px-4 py-2.5">
         {tab("installed", `INSTALLÉES (${installed.length})`)}
         {tab("gallery", "OPEN VSX")}
