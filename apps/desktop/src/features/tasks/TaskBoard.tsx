@@ -4,7 +4,9 @@ import { getService, IFileService } from "@codingame/monaco-vscode-api/services"
 import * as monaco from "monaco-editor";
 
 import { errorMessage, ipc, isIpcError, type Task, type TaskEvent, type TaskLink, type TaskStatus } from "../../ipc";
-import { Button, Tag } from "../../shell/ui";
+import { Columns2, FileCode2, GitBranch, List, Play, Plus } from "lucide-react";
+
+import { Button, SectionLabel, Segmented, Tag } from "../../shell/ui";
 
 const COLUMNS: { status: TaskStatus; label: string }[] = [
   { status: "todo", label: "À faire" },
@@ -13,6 +15,14 @@ const COLUMNS: { status: TaskStatus; label: string }[] = [
   { status: "done", label: "Terminé" },
 ];
 const STATUS_LABEL = Object.fromEntries(COLUMNS.map((c) => [c.status, c.label])) as Record<TaskStatus, string>;
+const PRIORITY_TAG: Record<number, { label: string; className: string }> = {
+  0: { label: "Normale", className: "text-ink-500" },
+  1: { label: "Haute", className: "text-flare-400" },
+  2: { label: "Urgente", className: "font-semibold text-flare-400" },
+};
+/** Référence courte et stable d'une tâche (fin de son identifiant). */
+const shortId = (id: string) => `DC-${id.replace(/-/g, "").slice(-4).toUpperCase()}`;
+
 const PRIORITIES = [
   { value: 0, label: "Normale" },
   { value: 1, label: "Haute" },
@@ -77,6 +87,7 @@ export function TaskBoard({
   const [draft, setDraft] = useState("");
   const [dragging, setDragging] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [mode, setMode] = useState<"kanban" | "list">("kanban");
 
   const reload = useCallback(async () => setTasks(await ipc.tasksList()), []);
   const run = useCallback(
@@ -119,90 +130,163 @@ export function TaskBoard({
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-2 border-b border-ink-800 px-4 py-2">
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && create()}
-            placeholder="Nouvelle tâche… (Entrée)"
-            aria-label="Titre de la nouvelle tâche"
-            className="min-w-0 flex-1 rounded border border-ink-700 bg-ink-900 px-2 py-1 text-xs text-ink-100 outline-none placeholder:text-ink-500 focus:border-signal-400/60"
+        <div className="flex h-10 shrink-0 items-center justify-between gap-gutter-md border-b border-ink-800 bg-ink-900 px-gutter-md">
+          <Segmented
+            label="Vue des tâches"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "kanban", label: "Kanban", icon: <Columns2 className="size-3.5" aria-hidden /> },
+              { value: "list", label: "Liste", icon: <List className="size-3.5" aria-hidden /> },
+            ]}
           />
-          <Button variant="primary" onClick={create} disabled={!draft.trim()}>
-            Ajouter
-          </Button>
+          <div className="flex min-w-0 items-center gap-gutter-sm">
+            <span className="font-mono text-code-sm text-ink-500 tabular-nums">
+              {tasks.length} tâche{tasks.length > 1 ? "s" : ""}
+            </span>
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && create()}
+              placeholder="Titre de la nouvelle tâche"
+              aria-label="Titre de la nouvelle tâche"
+              className="w-64 min-w-0 rounded border border-ink-800 bg-ink-950 px-gutter-sm py-1 text-body-sm text-ink-100 outline-none placeholder:text-ink-500 focus:border-signal-400/60"
+            />
+            <Button variant="primary" onClick={create} disabled={!draft.trim()}>
+              <Plus className="size-3.5" aria-hidden />
+              Nouvelle tâche
+            </Button>
+          </div>
         </div>
         {notice && (
-          <div className="flex items-center justify-between gap-2 border-b border-ink-800 bg-signal-400/10 px-4 py-1.5 text-[11px] text-signal-400">
+          <div className="flex items-center justify-between gap-gutter-sm border-b border-ink-800 bg-signal-400/10 px-gutter-lg py-1.5 text-body-sm text-signal-400">
             <span>{notice}</span>
             <button type="button" onClick={() => setNotice(null)} className="text-ink-300 hover:text-ink-100">
               Fermer
             </button>
           </div>
         )}
-        <div className="grid min-h-0 flex-1 grid-cols-[repeat(4,minmax(10rem,1fr))] gap-3 overflow-auto p-3">
-          {columns.map((col) => (
-            <section
-              key={col.status}
-              aria-label={col.label}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={drop(col.status, col.tasks.length)}
-              className="flex min-h-0 flex-col rounded-md border border-ink-800 bg-ink-900/40"
-            >
-              <h3 className="flex items-center justify-between px-3 py-2 font-mono text-[11px] tracking-[0.2em] text-ink-500">
-                {col.label.toUpperCase()}
-                <span className="rounded bg-ink-800 px-1.5 text-[10px] tracking-normal text-ink-300">{col.tasks.length}</span>
-              </h3>
-              <ul className="flex min-h-12 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pb-2">
-                {col.tasks.map((t, i) => {
-                  const branch = t.links.find((l) => l.kind === "branch");
-                  return (
-                    <li
-                      key={t.id}
-                      draggable
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData("text/x-dc-task", t.id);
-                        e.dataTransfer.effectAllowed = "move";
-                        setDragging(t.id);
-                      }}
-                      onDragEnd={() => setDragging(null)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={drop(col.status, i)}
-                      className={dragging === t.id ? "opacity-40" : ""}
-                    >
-                      <button
-                        type="button"
+        {mode === "list" ? (
+          <div className="min-h-0 flex-1 overflow-auto bg-ink-950 p-gutter-lg">
+            {tasks.length === 0 ? (
+              <p className="text-body-sm text-ink-500">Aucune tâche.</p>
+            ) : (
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-ink-800 text-label-sm text-ink-500">
+                    {["Tâche", "Priorité", "Statut", "Branche", "Liens", "Modifiée"].map((h) => (
+                      <th key={h} className="px-gutter-sm py-gutter-xs font-medium">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-ink-800 text-body-sm">
+                  {tasks.map((t) => {
+                    const branch = t.links.find((l) => l.kind === "branch");
+                    return (
+                      <tr
+                        key={t.id}
                         onClick={() => setSelected(t.id)}
-                        className={`flex w-full flex-col gap-1.5 rounded border px-2.5 py-2 text-left text-xs ${
-                          selected === t.id ? "border-signal-400/60 bg-ink-900" : "border-ink-800 bg-ink-950 hover:border-ink-700"
-                        }`}
+                        className={`cursor-pointer ${selected === t.id ? "bg-ink-900" : "hover:bg-ink-900/60"}`}
                       >
-                        <span className="text-ink-100">{t.title}</span>
-                        <span className="flex min-w-0 flex-wrap gap-1">
-                          {t.priority === 2 && <Tag tone="err">urgente</Tag>}
-                          {t.priority === 1 && <Tag tone="warn">haute</Tag>}
-                          {branch && (
-                            <span
-                              title={branch.target}
-                              className="max-w-full truncate rounded border border-signal-400/40 px-1.5 py-0.5 font-mono text-[10px] text-signal-400"
-                            >
-                              {branch.target}
+                        <td className="px-gutter-sm py-gutter-sm text-ink-100">
+                          <span className="mr-gutter-sm font-mono text-code-sm text-ink-500">{shortId(t.id)}</span>
+                          {t.title}
+                        </td>
+                        <td className={`px-gutter-sm py-gutter-sm ${PRIORITY_TAG[t.priority]?.className ?? ""}`}>
+                          {PRIORITY_TAG[t.priority]?.label ?? t.priority}
+                        </td>
+                        <td className="px-gutter-sm py-gutter-sm text-ink-300">{STATUS_LABEL[t.status]}</td>
+                        <td className="px-gutter-sm py-gutter-sm font-mono text-code-sm text-signal-400">{branch?.target ?? "—"}</td>
+                        <td className="px-gutter-sm py-gutter-sm font-mono text-code-sm text-ink-500 tabular-nums">
+                          {t.links.filter((l) => l.kind !== "branch").length}
+                        </td>
+                        <td className="px-gutter-sm py-gutter-sm font-mono text-code-sm text-ink-500 tabular-nums">{formatDate(t.updatedAt)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        ) : (
+          <div className="grid min-h-0 flex-1 grid-cols-[repeat(4,minmax(11rem,1fr))] items-start gap-gutter-md overflow-auto bg-ink-950 p-gutter-lg">
+            {columns.map((col) => (
+              <section
+                key={col.status}
+                aria-label={col.label}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={drop(col.status, col.tasks.length)}
+                className="flex max-h-full min-h-24 flex-col gap-gutter-sm rounded-md border border-ink-800 bg-ink-900 p-gutter-sm"
+              >
+                <h3 className="flex items-center justify-between px-gutter-xs text-label-md text-ink-100">
+                  {col.label}
+                  <span
+                    className={`font-mono text-code-sm tabular-nums ${
+                      col.status === "doing" ? "text-signal-400" : col.status === "done" ? "text-signal-300" : "text-ink-500"
+                    }`}
+                  >
+                    {col.tasks.length}
+                  </span>
+                </h3>
+                <ul className="flex min-h-8 flex-col gap-gutter-sm overflow-x-hidden overflow-y-auto">
+                  {col.tasks.map((t, i) => {
+                    const branch = t.links.find((l) => l.kind === "branch");
+                    const file = t.links.find((l) => l.kind === "file" || l.kind === "folder");
+                    const prio = PRIORITY_TAG[t.priority];
+                    const isSel = selected === t.id;
+                    return (
+                      <li
+                        key={t.id}
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData("text/x-dc-task", t.id);
+                          e.dataTransfer.effectAllowed = "move";
+                          setDragging(t.id);
+                        }}
+                        onDragEnd={() => setDragging(null)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={drop(col.status, i)}
+                        className={dragging === t.id ? "opacity-40" : ""}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSelected(t.id)}
+                          className={`flex w-full flex-col gap-gutter-xs rounded bg-ink-950 p-gutter-sm text-left transition-colors duration-100 ${
+                            isSel ? "border-2 border-signal-400" : "border border-ink-800 hover:border-ink-600"
+                          }`}
+                        >
+                          <span className="flex items-center justify-between font-mono text-code-sm">
+                            <span className={isSel ? "text-signal-400" : "text-ink-500"}>{shortId(t.id)}</span>
+                            <span className={prio?.className}>{prio?.label}</span>
+                          </span>
+                          <span className="text-body-sm text-ink-100">{t.title}</span>
+                          {(file || branch) && (
+                            <span className="flex min-w-0 flex-col gap-0.5 font-mono text-code-sm text-ink-500">
+                              {file && (
+                                <span className="flex min-w-0 items-center gap-1">
+                                  <FileCode2 className="size-3 shrink-0" aria-hidden />
+                                  <span className="truncate">{file.target.split("/").pop()}</span>
+                                </span>
+                              )}
+                              {branch && (
+                                <span className="flex min-w-0 items-center gap-1 text-signal-400">
+                                  <GitBranch className="size-3 shrink-0" aria-hidden />
+                                  <span className="truncate">{branch.target}</span>
+                                </span>
+                              )}
                             </span>
                           )}
-                          {t.links.length - (branch ? 1 : 0) > 0 && (
-                            <Tag tone="info">
-                              {t.links.length - (branch ? 1 : 0)} lien{t.links.length - (branch ? 1 : 0) > 1 ? "s" : ""}
-                            </Tag>
-                          )}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
       </div>
       {current && (
         <TaskDetails
@@ -313,89 +397,113 @@ Démarrer quand même la tâche sur ce dépôt ?`, {
     if (l.kind === "file") onOpen(monaco.Uri.joinPath(root, l.target));
   };
 
+  const branch = task.links.find((l) => l.kind === "branch");
+  const prio = PRIORITY_TAG[task.priority];
+  const field =
+    "w-full rounded-sm border border-ink-800 bg-ink-950 px-gutter-xs py-1 text-ink-100 outline-none placeholder:text-ink-500 focus:border-signal-400/60";
+
   return (
-    <aside aria-label="Détails de la tâche" className="flex w-80 shrink-0 flex-col gap-3 overflow-auto border-l border-ink-800 p-4 text-xs">
-      <div className="flex items-center justify-between">
-        <Tag tone="info">{STATUS_LABEL[task.status]}</Tag>
-        <button type="button" onClick={onClose} className="text-[11px] text-ink-500 hover:text-ink-300">
-          Fermer
-        </button>
-      </div>
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        onBlur={() => title.trim() && title !== task.title && run(() => ipc.taskUpdate(task.id, { title }))}
-        aria-label="Titre"
-        className="rounded border border-ink-800 bg-ink-900 px-2 py-1.5 text-sm text-ink-100 outline-none focus:border-signal-400/60"
-      />
-      <textarea
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        onBlur={() => body !== task.body && run(() => ipc.taskUpdate(task.id, { body }))}
-        placeholder="Description"
-        aria-label="Description"
-        rows={5}
-        className="resize-y rounded border border-ink-800 bg-ink-900 px-2 py-1.5 text-ink-100 outline-none placeholder:text-ink-500 focus:border-signal-400/60"
-      />
-      <label className="flex items-center gap-2 text-ink-300">
-        Priorité
-        <select
-          value={task.priority}
-          onChange={(e) => run(() => ipc.taskUpdate(task.id, { priority: Number(e.target.value) }))}
-          className="rounded border border-ink-800 bg-ink-900 px-1.5 py-1 text-ink-100"
-        >
-          {PRIORITIES.map((p) => (
-            <option key={p.value} value={p.value}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <div className="flex flex-col gap-1.5 border-t border-ink-800 pt-3">
-        <Button variant="primary" onClick={start} disabled={!trusted || starting} title="Crée ou rejoint la branche feat/… de cette tâche">
-          {starting ? "Démarrage…" : task.links.some((l) => l.kind === "branch") ? "Revenir sur la branche" : "Démarrer la tâche"}
-        </Button>
-        <p className="text-[11px] text-ink-500">
-          {trusted
-            ? "Bascule le dépôt Git sur feat/<titre> (créée si besoin) et passe la tâche « En cours »."
-            : "Dossier en mode restreint : faites-lui confiance pour lancer Git."}
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-1.5 border-t border-ink-800 pt-3">
-        <h4 className="font-mono text-[10px] tracking-[0.2em] text-ink-500">LIENS</h4>
-        {task.links.length === 0 && <p className="text-[11px] text-ink-500">Aucun lien.</p>}
-        <ul className="flex flex-col gap-1">
-          {task.links.map((l) => (
-            <li key={l.id} className="flex items-center gap-2">
-              <Tag tone={l.kind === "branch" ? "ok" : "info"}>{l.kind === "file" ? "fichier" : l.kind === "folder" ? "dossier" : "branche"}</Tag>
-              {l.kind === "file" ? (
-                <button type="button" onClick={() => openLink(l)} className="min-w-0 flex-1 truncate text-left font-mono text-[11px] text-ink-100 hover:underline">
-                  {l.target}
-                </button>
-              ) : (
-                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-300">{l.target}</span>
-              )}
-              <button
-                type="button"
-                aria-label={`Retirer le lien ${l.target}`}
-                onClick={() => run(() => ipc.taskLinkRemove(l.id))}
-                className="text-ink-500 hover:text-flare-400"
-              >
-                ×
+    <aside aria-label="Détails de la tâche" className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-ink-800 bg-ink-900">
+      <div className="divide-y divide-ink-800">
+        <div className="space-y-gutter-sm p-gutter-md">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-code-sm text-signal-400">
+              {shortId(task.id)} · {STATUS_LABEL[task.status]}
+            </span>
+            <span className="flex items-center gap-gutter-sm">
+              <span className={`text-label-sm ${prio?.className ?? ""}`}>{prio?.label}</span>
+              <button type="button" onClick={onClose} className="text-label-sm text-ink-500 hover:text-ink-100">
+                Fermer
               </button>
-            </li>
-          ))}
-        </ul>
-        <Button
-          disabled={!activeRel}
-          onClick={() => activeRel && run(() => linkPath(activeRel))}
-          title={activeRel ?? "Aucun fichier du dossier n'est ouvert"}
-        >
-          Lier le fichier ouvert
-        </Button>
-        <div className="flex gap-1.5">
+            </span>
+          </div>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => title.trim() && title !== task.title && run(() => ipc.taskUpdate(task.id, { title }))}
+            aria-label="Titre"
+            className={`${field} text-title-sm`}
+          />
+          <textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            onBlur={() => body !== task.body && run(() => ipc.taskUpdate(task.id, { body }))}
+            placeholder="Description"
+            aria-label="Description"
+            rows={4}
+            className={`${field} resize-y text-body-sm text-ink-300`}
+          />
+          <label className="flex items-center justify-between gap-gutter-sm text-label-sm text-ink-500">
+            Priorité
+            <select
+              value={task.priority}
+              onChange={(e) => run(() => ipc.taskUpdate(task.id, { priority: Number(e.target.value) }))}
+              className="rounded-sm border border-ink-800 bg-ink-950 px-gutter-xs py-0.5 font-mono text-code-sm text-ink-100"
+            >
+              {PRIORITIES.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            variant="primary"
+            wide
+            onClick={start}
+            disabled={!trusted || starting}
+            title={trusted ? "Crée ou rejoint la branche feat/… de cette tâche" : "Dossier en mode restreint : faites-lui confiance pour lancer Git."}
+          >
+            <Play className="size-4" aria-hidden />
+            {starting ? "Démarrage…" : branch ? "Revenir sur la branche" : "Démarrer la tâche"}
+          </Button>
+        </div>
+
+        <div className="space-y-gutter-sm p-gutter-md font-mono text-code-sm">
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <span className="text-ink-500">Branche</span>
+            <span className="truncate text-signal-400">{branch?.target ?? "—"}</span>
+          </div>
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <span className="text-ink-500">Créée</span>
+            <span className="text-ink-100 tabular-nums">{formatDate(task.createdAt)}</span>
+          </div>
+          <div className="space-y-1">
+            <span className="text-ink-500">Liens</span>
+            {task.links.filter((l) => l.kind !== "branch").length === 0 && <p className="text-ink-500">Aucun fichier lié.</p>}
+            <ul className="space-y-1">
+              {task.links
+                .filter((l) => l.kind !== "branch")
+                .map((l) => (
+                  <li key={l.id} className="flex items-center gap-gutter-xs">
+                    <Tag tone="info">{l.kind === "file" ? "fichier" : "dossier"}</Tag>
+                    {l.kind === "file" ? (
+                      <button type="button" onClick={() => openLink(l)} className="min-w-0 flex-1 truncate text-left text-ink-100 hover:underline">
+                        {l.target}
+                      </button>
+                    ) : (
+                      <span className="min-w-0 flex-1 truncate text-ink-300">{l.target}</span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Retirer le lien ${l.target}`}
+                      onClick={() => run(() => ipc.taskLinkRemove(l.id))}
+                      className="text-ink-500 hover:text-flare-400"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          </div>
+          <Button
+            wide
+            disabled={!activeRel}
+            onClick={() => activeRel && run(() => linkPath(activeRel))}
+            title={activeRel ?? "Aucun fichier du dossier n'est ouvert"}
+          >
+            Lier le fichier ouvert
+          </Button>
           <input
             value={path}
             onChange={(e) => setPath(e.target.value)}
@@ -407,27 +515,27 @@ Démarrer quand même la tâche sur ce dépôt ?`, {
             }}
             placeholder="chemin/relatif (Entrée)"
             aria-label="Lier un fichier ou un dossier par son chemin"
-            className="min-w-0 flex-1 rounded border border-ink-800 bg-ink-900 px-2 py-1 font-mono text-[11px] text-ink-100 outline-none placeholder:text-ink-500 focus:border-signal-400/60"
+            className={field}
           />
         </div>
-      </div>
 
-      <div className="flex flex-col gap-1.5 border-t border-ink-800 pt-3">
-        <h4 className="font-mono text-[10px] tracking-[0.2em] text-ink-500">HISTORIQUE</h4>
-        <ul className="flex flex-col gap-1 text-[11px]">
-          {events.map((e) => (
-            <li key={e.id} className="flex gap-2">
-              <span className="shrink-0 font-mono text-ink-500">{formatDate(e.at)}</span>
-              <span className="text-ink-300">{describe(e)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+        <div className="space-y-gutter-sm p-gutter-md">
+          <SectionLabel className="block">Activité</SectionLabel>
+          <ul className="space-y-1">
+            {events.map((e) => (
+              <li key={e.id} className="space-y-0.5 rounded-sm border border-ink-800 bg-ink-950 p-gutter-xs">
+                <span className="block font-mono text-code-sm text-ink-500 tabular-nums">{formatDate(e.at)}</span>
+                <span className="text-body-sm text-ink-300">{describe(e)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
 
-      <div className="mt-auto border-t border-ink-800 pt-3">
-        <button type="button" onClick={remove} className="text-[11px] text-flare-400 hover:underline">
-          Supprimer la tâche
-        </button>
+        <div className="p-gutter-md">
+          <button type="button" onClick={remove} className="text-label-sm text-flare-400 hover:underline">
+            Supprimer la tâche
+          </button>
+        </div>
       </div>
     </aside>
   );

@@ -302,6 +302,30 @@ pub fn commit(path: &Path, message: &str) -> Result<ScmCommit> {
         .ok_or_else(|| CoreError::Git(GitError::Failed("commit introuvable".into())))
 }
 
+/// Branches locales, triées par nom.
+pub fn branches(path: &Path) -> Result<Vec<String>> {
+    let root = repo_root(path)?;
+    let out = run(&root, &["branch", "--format=%(refname:short)"])?;
+    let mut list: Vec<String> = out
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('('))
+        .map(str::to_owned)
+        .collect();
+    list.sort();
+    Ok(list)
+}
+
+/// Bascule sur une branche locale existante (`git switch`). Git refuse si des modifications
+/// non validées seraient écrasées : l'erreur remonte telle quelle.
+pub fn checkout(path: &Path, branch: &str) -> Result<()> {
+    if !branches(path)?.iter().any(|b| b == branch) {
+        return Err(CoreError::Invalid(format!("branche inconnue : {branch}")));
+    }
+    let root = repo_root(path)?;
+    run(&root, &["switch", "--quiet", branch]).map(drop)
+}
+
 /// Derniers commits de la branche courante (vide si le dépôt n'en a aucun).
 pub fn log(path: &Path, limit: u32) -> Result<Vec<ScmCommit>> {
     let root = repo_root(path)?;
@@ -496,5 +520,33 @@ mod tests {
     fn pas_un_depot() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(status(dir.path()).unwrap_err().code(), "git.not_repo");
+    }
+
+    #[test]
+    fn branches_et_bascule() {
+        let r = repo(true);
+        let p = r.path();
+        sh(p, &["branch", "feat/b"]);
+        sh(p, &["branch", "fix/a"]);
+        assert_eq!(branches(p).unwrap(), ["feat/b", "fix/a", "main"]);
+        checkout(p, "fix/a").unwrap();
+        assert_eq!(status(p).unwrap().branch.as_deref(), Some("fix/a"));
+        assert_eq!(checkout(p, "inconnue").unwrap_err().code(), "core.invalid");
+        // Modification qui serait écrasée par la bascule : Git refuse.
+        sh(p, &["switch", "-q", "main"]);
+        std::fs::write(
+            p.join("a.txt"),
+            "sur main
+",
+        )
+        .unwrap();
+        sh(p, &["commit", "-qam", "main"]);
+        std::fs::write(
+            p.join("a.txt"),
+            "local
+",
+        )
+        .unwrap();
+        assert_eq!(checkout(p, "fix/a").unwrap_err().code(), "git.failed");
     }
 }
