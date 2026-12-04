@@ -26,6 +26,7 @@ serde_json.workspace = true
 uuid.workspace = true
 dunce.workspace = true
 tokio = { version = "1", features = ["rt"] }
+tauri-plugin-updater = "2"
 
 [target.'cfg(windows)'.dependencies]
 # Job Object : les processus enfants (Extension Host…) meurent avec l'application, même en cas d'arrêt brutal

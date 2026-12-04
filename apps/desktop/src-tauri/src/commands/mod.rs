@@ -6,6 +6,7 @@ pub mod preview;
 pub mod scm;
 pub mod tasks;
 pub mod tests;
+pub mod update;
 pub mod visual;
 
 use std::path::Path;

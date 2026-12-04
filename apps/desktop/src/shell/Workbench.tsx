@@ -33,7 +33,8 @@ import { EditorArea } from "../features/editor/EditorArea";
 import { Explorer } from "../features/explorer/Explorer";
 import { ExtensionsPanel } from "../features/extensions/ExtensionsPanel";
 import { TourBackdrop, TourSpot, WelcomeDialog, WhatsNewDialog } from "../features/onboarding/Onboarding";
-import { startupScreen, tour } from "../features/onboarding/tour";
+import { updates } from "../features/updates/updates";
+import { startupScreen, tour, useTourStep } from "../features/onboarding/tour";
 import { PreviewPanel } from "../features/preview/PreviewPanel";
 import { GitWorkspace } from "../features/scm/GitWorkspace";
 import { type DiffTarget } from "../features/scm/DiffView";
@@ -92,6 +93,8 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
   const [session, setSession] = useState<EditorSession | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tabs] = useState(() => new TabsController());
+  // L'installation d'une mise à jour redémarre l'application : refusée tant qu'un fichier n'est pas enregistré.
+  useEffect(() => updates.setUnsavedProbe(() => tabs.getSnapshot().tabs.filter((t) => t.dirty).length), [tabs]);
   const { active } = useSyncExternalStore(tabs.subscribe, tabs.getSnapshot);
   // Mémorisée par dossier : la page se recharge (confiance, extensions, rechargement de Vite au
   // premier lancement) et la vue revenait alors sur Fichiers.
@@ -103,6 +106,12 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
   useEffect(() => localStorage.setItem("dc.agent.open", agentOpen ? "1" : "0"), [agentOpen]);
   const [diff, setDiff] = useState<DiffTarget | null>(null);
   const [intro, setIntro] = useState(startupScreen);
+  const tourStep = useTourStep();
+  // La fenêtre de mise à jour attend la fin de l'accueil, des nouveautés ou de la visite guidée.
+  useEffect(() => {
+    updates.setHeld(intro !== null || tourStep !== null);
+    return () => updates.setHeld(false);
+  }, [intro, tourStep]);
   const [recent, setRecent] = useState<Workspace[]>([]);
   const scm = useScm(workspace.trusted);
 
@@ -402,6 +411,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
                 items={[
                   { key: "tour", label: "Visite guidée", onSelect: () => tour.start() },
                   { key: "news", label: "Nouveautés", onSelect: () => setIntro("whatsNew") },
+                  { key: "update", label: "Rechercher des mises à jour", onSelect: () => void updates.check(true) },
                   { key: "agent", label: "Agent IA", hint: "Ctrl+L", onSelect: () => setAgentOpen(true) },
                   { key: "palette", label: "Toutes les commandes", hint: "Ctrl+Maj+P", onSelect: palette },
                 ]}
