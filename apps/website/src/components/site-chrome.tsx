@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PressLink, SlideDownHeader } from "@/components/motion";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { site } from "@/lib/site";
 
 /** En-tête commun à toutes les pages. */
@@ -27,6 +28,7 @@ export function SiteHeader() {
           >
             GitHub
           </PressLink>
+          <ThemeToggle />
         </div>
       </nav>
     </SlideDownHeader>
