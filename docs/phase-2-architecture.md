@@ -331,6 +331,7 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 | M8 ✅ | **Tests du projet** | détection Vitest / Jest / bun test / cargo test, exécution supervisée, résultats par fichier, ligne en cause cliquable (voir §11 octies) | 0.10.0 |
 | M9 ✅ (v1) | **Éditeur visuel** | projets Vite + React + Tailwind : sélection d'un élément dans l'aperçu, inspecteur de classes, aperçu temporaire, diff puis écriture dans le code (voir §11 decies) | 0.11.0 |
 | M10 ✅ | **Contrôle de source** | panneau Git : fichiers modifiés (index / copie de travail), ajout et retrait de l'index, annulation confirmée, diff côte à côte, commit, historique, branche dans la barre d'état ; logo DC (voir §11 undecies) | 0.12.0 |
+| M11 ✅ | **Agent IA** | panneau de discussion (Agent / Discussion), outils avec accord, fournisseurs gratuits sans clé et clés API dans le trousseau, un modèle par tâche, commit et tests assistés ; prise en main (voir §11 quattuordecies). Moteur maison plutôt qu'OpenCode : pas de sidecar Node supplémentaire | 0.15.0 |
 
 ---
 
@@ -456,8 +457,19 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - **Rail** : icônes seules (24 px), largeur 64 px, barre verticale signal sur la vue active ; libellés en infobulle et `aria-label`.
 - **Explorateur** : rendu façon VS Code (lignes de 22 px, chevrons, guides d'indentation, racine repliable, actualiser / réduire) avec les icônes **Material Icon Theme** (paquet `material-icon-theme`, MIT, voir `apps/desktop/THIRD_PARTY_NOTICES.md`). Correspondances générées par `bun run icons:material` dans `src/features/explorer/material-icons.json` : nom exact, puis extension la plus longue, puis icône par défaut ; dossiers ouverts / fermés.
 
+## 11 quattuordecies. Agent IA et prise en main (4 décembre 2026, v0.15.0)
+
+- **Fournisseurs** (`dc-core::ai`) : tous via l'API « chat completions » d'OpenAI, en streaming SSE (`reqwest`, TLS du système). Sans clé : **Pollinations** (service en ligne gratuit, niveau anonyme ; streaming et appels d'outils vérifiés le 4 décembre 2026), **Ollama** et **LM Studio** (serveurs locaux, rien ne quitte la machine). Avec clé : OpenRouter (modèles `:free`), Groq, Gemini, Mistral, Cerebras, GitHub Models, Hugging Face (offres gratuites avec limites), DeepSeek, OpenAI, Anthropic, et toute API compatible OpenAI (adresse saisie, https ou boucle locale). Liste des modèles demandée au fournisseur ; gratuits repérés quand c'est connu (`:free`, prix nuls, niveau anonyme, local).
+- **Clés** dans le trousseau du système (crate `keyring` : Gestionnaire d'identification Windows, Trousseau macOS, Secret Service) ; jamais renvoyées au WebView (seul `hasKey`). La clé du fournisseur personnalisé est rangée avec son adresse : elle n'est envoyée qu'à celle-ci.
+- **Consentement** : avant le premier envoi à un fournisseur en ligne, le panneau indique que messages et fichiers lus lui sont envoyés.
+- **Un modèle par tâche** (réglage du WebView, sans secret) : Agent, Discussion, Explication d'erreurs, Messages de commit. Par défaut : Pollinations.
+- **Boucle de l'agent** dans le WebView (`features/ai/conversation.ts`), au plus 30 étapes. Outils : `list_dir`, `read_file`, `search_text`, `open_file` ; en mode Agent seulement `write_file`, `edit_file` (diff affiché, accord requis, écriture par le modèle de l'éditeur : Ctrl+Z annule) et `run_command` (accord requis, dossier approuvé, `cmd /C` ou `sh -c` à la racine, arrêt à 2 minutes, sortie limitée à 30 ko). Chemins limités au dossier ouvert. Modèle sans appels d'outils : nouvel essai sans outils, signalé.
+- **Intégrations** : « Rédiger avec l'IA » (Git, diff indexé `git diff --cached` tronqué à 40 ko + style des derniers commits) ; « Expliquer avec l'IA » (test en échec → conversation Explication).
+- **Prise en main** : premier lancement → « Je découvre » (visite guidée de 10 étapes, bulles placées en CSS à côté des éléments) ou « Je connais déjà » (nouveautés) ; nouveautés affichées à chaque changement de version ; menu Aide (?) en bas du rail.
+- **Correction** : la vue active est mémorisée par dossier ; un rechargement de la page (confiance, extensions, premier chargement de Vite) ne ramène plus sur Fichiers.
+
 ## 12. Questions encore ouvertes
 
 1. **Plateforme du MVP** : Windows d'abord (hypothèse retenue dans ce document, M7) ou les trois ?
 2. **Signature** : builds non signés jusqu'à la 1.0 ? Et pour la mise à jour automatique : qui garde la clé de signature updater, et les releases sont-elles publiées sur GitHub ?
-3. **IA par défaut** (Phase 4) : Ollama local ou fournisseur cloud avec clé utilisateur ?
+3. ~~**IA par défaut**~~ : tranché en v0.15.0 — fournisseur gratuit sans clé par défaut, choix libre de l'utilisateur (voir §11 quattuordecies).

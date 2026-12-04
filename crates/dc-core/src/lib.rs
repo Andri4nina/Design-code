@@ -4,6 +4,7 @@
 //! Les types marqués `#[ts(export)]` sont générés en TypeScript par `cargo test -p dc-core`
 //! dans `apps/desktop/src/ipc/generated/`.
 
+pub mod ai;
 pub mod db;
 pub mod detect;
 pub mod error;

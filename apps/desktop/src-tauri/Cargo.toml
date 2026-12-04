@@ -19,11 +19,13 @@ dc-core.workspace = true
 tauri = { version = "2", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
 log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 dunce.workspace = true
+tokio = { version = "1", features = ["rt"] }
 
 [target.'cfg(windows)'.dependencies]
 # Job Object : les processus enfants (Extension Host…) meurent avec l'application, même en cas d'arrêt brutal

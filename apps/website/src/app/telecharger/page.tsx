@@ -49,7 +49,13 @@ const status = [
   { name: "Tâches", text: "Tableau Kanban relié aux fichiers et aux branches Git (Start Task).", ready: true },
   { name: "Tests", text: "Vitest, Jest, bun test, cargo test : résultats par fichier, ligne en cause cliquable.", ready: true },
   { name: "Git", text: "Fichiers modifiés, index, diff côte à côte, commit et historique (à partir de la 0.12).", ready: true },
-  { name: "Agent IA, qualité du code, CI/CD", text: "Pas encore dans la bêta.", ready: false },
+  {
+    name: "Agent IA",
+    text: "Panneau de discussion (Ctrl+L) : lit le projet, propose des modifications et lance des commandes avec votre accord. Modèles gratuits sans clé (Pollinations, Ollama, LM Studio) ou vos clés API ; un modèle par tâche (à partir de la 0.15).",
+    ready: true,
+  },
+  { name: "Prise en main", text: "Visite guidée de l'interface et page des nouveautés à chaque version.", ready: true },
+  { name: "Qualité du code, CI/CD", text: "Pas encore dans la bêta.", ready: false },
 ];
 
 export default function DownloadPage() {
