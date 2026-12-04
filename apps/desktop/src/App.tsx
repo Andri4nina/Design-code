@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { errorMessage, ipc, type ExtHostInfo, type Workspace } from "./ipc";
 import { Welcome } from "./shell/Welcome";
 import { Workbench } from "./shell/Workbench";
+import { UpdateDialog } from "./features/updates/UpdateDialog";
 import { Logo } from "./shell/ui";
 
 type Boot =
@@ -60,6 +61,14 @@ export default function App() {
       </div>
     );
   }
-  if (state.kind === "welcome") return <Welcome notice={state.notice} />;
-  return <Workbench workspace={state.workspace} extHost={state.extHost} />;
+  return (
+    <>
+      {state.kind === "welcome" ? (
+        <Welcome notice={state.notice} />
+      ) : (
+        <Workbench workspace={state.workspace} extHost={state.extHost} />
+      )}
+      <UpdateDialog />
+    </>
+  );
 }

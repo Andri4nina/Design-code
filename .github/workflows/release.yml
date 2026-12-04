@@ -1,9 +1,13 @@
-# Installeurs Windows, Linux et macOS (non signés).
+# Installeurs Windows, Linux et macOS (non signés par Authenticode / Apple), mises à jour signées.
 #
 # - push sur stage/test touchant l'application : construit les installeurs (artefacts du run) pour les tester ;
-# - tag de production vX.Y.Z : les construit et les publie dans une release GitHub marquée
-#   « pré-version » (bêta), avec un fichier SHA256SUMS.txt ;
+# - tag de production vX.Y.Z : les construit et les publie dans une release GitHub (marquée « dernière »,
+#   titre « bêta » tant que la version est 0.x), avec SHA256SUMS.txt et le manifeste de mise à jour latest.json ;
 # - lancement manuel : artefacts uniquement.
+#
+# Mises à jour : avec les secrets TAURI_SIGNING_PRIVATE_KEY et TAURI_SIGNING_PRIVATE_KEY_PASSWORD, chaque
+# installeur est signé (minisign) et latest.json donne son adresse et sa signature. L'application vérifie
+# la signature avec la clé publique de tauri.conf.json avant d'installer. Sans ces secrets : pas de latest.json.
 name: release
 
 on:
@@ -31,24 +35,20 @@ jobs:
           - name: windows-x64
             os: windows-latest
             bundles: nsis
-            files: target/release/bundle/nsis/*.exe
           - name: linux-x64
             os: ubuntu-22.04
             bundles: appimage,deb,rpm
-            files: |
-              target/release/bundle/appimage/*.AppImage
-              target/release/bundle/deb/*.deb
-              target/release/bundle/rpm/*.rpm
           - name: macos-arm64
             os: macos-latest
-            bundles: dmg
-            files: target/release/bundle/dmg/*.dmg
+            # « app » : archive .app.tar.gz utilisée par la mise à jour.
+            bundles: app,dmg
+            arch: aarch64
           - name: macos-x64
             os: macos-latest
-            bundles: dmg
+            bundles: app,dmg
+            arch: x64
             target: x86_64-apple-darwin
             reh-arch: x64
-            files: target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -83,11 +83,39 @@ jobs:
           bun run ext-host:fetch
       - name: Installeurs
         working-directory: apps/desktop
-        run: bun run tauri:bundle --bundles ${{ matrix.bundles }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          updater=""
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            updater="--config src-tauri/tauri.updater.conf.json"
+          else
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY absent : installeurs sans signature de mise à jour"
+          fi
+          bun run tauri:bundle --bundles ${{ matrix.bundles }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }} $updater
+      - name: Fichiers à publier
+        env:
+          TARGET: ${{ matrix.target }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          shopt -s nullglob
+          bundle="target/${TARGET:+$TARGET/}release/bundle"
+          mkdir out
+          for f in "$bundle"/nsis/*-setup.exe* "$bundle"/appimage/*.AppImage* "$bundle"/deb/*.deb "$bundle"/rpm/*.rpm "$bundle"/dmg/*.dmg; do
+            cp "$f" out/
+          done
+          # Archive de mise à jour macOS : même nom pour les deux architectures, on ajoute version et architecture.
+          version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          for f in "$bundle"/macos/*.app.tar.gz*; do
+            name=$(basename "$f")
+            cp "$f" "out/${name/.app.tar.gz/_${version}_${ARCH}.app.tar.gz}"
+          done
+          ls -la out
       - uses: actions/upload-artifact@v4
         with:
           name: design-code-${{ matrix.name }}
-          path: ${{ matrix.files }}
+          path: out/*
           if-no-files-found: error
 
   publish:
@@ -111,15 +139,21 @@ jobs:
           # doit donner les mêmes noms que les fichiers téléchargés.
           for f in *\ *; do [ -e "$f" ] && mv "$f" "${f// /.}"; done
           ls -la
+          # Manifeste de mise à jour (signatures lues dans les .sig, qui ne sont pas publiés à part).
+          node ../.github/scripts/latest-json.mjs "$GITHUB_REF_NAME" "${{ github.server_url }}/${{ github.repository }}"
+          mkdir ../signatures
+          for f in *.sig; do [ -e "$f" ] && mv "$f" ../signatures/; done
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
-      - name: Pré-version GitHub
+      - name: Release GitHub
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${GITHUB_REF_NAME}"
           cat > notes.md <<EOF
-          **Version bêta, non signée**, pour tester Design Code. Voir le site pour les instructions d'installation.
+          **Version bêta**, pour tester Design Code. Voir le site pour les instructions d'installation.
+
+          Installeurs non signés par Microsoft / Apple (avertissement au premier lancement, voir ci-dessous). Une fois installée (0.16 et suivantes), l'application se met à jour d'elle-même : chaque mise à jour est signée et sa signature est vérifiée avant l'installation.
 
           - **Windows 10/11 (x64)** : \`*-setup.exe\` — Windows SmartScreen affiche un avertissement (« Informations complémentaires » → « Exécuter quand même »).
           - **macOS 11+** : \`*_aarch64.dmg\` (Apple Silicon) ou \`*_x64.dmg\` (Intel) — application non notarisée : après l'avoir copiée dans Applications, lancer \`xattr -dr com.apple.quarantine "/Applications/Design Code.app"\`.
@@ -127,4 +161,5 @@ jobs:
 
           Vérifier un fichier : comparer son SHA-256 avec \`SHA256SUMS.txt\`.
           EOF
-          gh release create "$tag" release/* --prerelease --title "Design Code ${tag#v} (bêta)" --notes-file notes.md --verify-tag
+          # « Dernière » (pas « pré-version ») : l'application cherche latest.json dans releases/latest.
+          gh release create "$tag" release/* --latest --title "Design Code ${tag#v} (bêta)" --notes-file notes.md --verify-tag

@@ -87,7 +87,7 @@ export function TourBackdrop() {
   return <div aria-hidden className="fixed inset-0 z-40 bg-ink-950/70" />;
 }
 
-function Dialog({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);

@@ -55,6 +55,11 @@ const status = [
     ready: true,
   },
   { name: "Prise en main", text: "Visite guidée de l'interface et page des nouveautés à chaque version.", ready: true },
+  {
+    name: "Mises à jour",
+    text: "À partir de la 0.16 : l'application propose les nouvelles versions et vérifie la signature de l'installeur avant de l'installer.",
+    ready: true,
+  },
   { name: "Qualité du code, CI/CD", text: "Pas encore dans la bêta.", ready: false },
 ];
 
