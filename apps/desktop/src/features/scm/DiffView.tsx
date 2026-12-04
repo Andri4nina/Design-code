@@ -98,28 +98,28 @@ export function DiffView({
   const side = staged ? "dernier commit ↔ index" : deletedOnDisk ? "supprimé du disque" : "index ↔ fichier (modifiable)";
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col">
-      <div className="flex h-9 shrink-0 items-center justify-between gap-3 border-b border-ink-800 px-3 text-xs">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-gutter-md border-b border-ink-800 px-gutter-lg font-mono text-code-sm">
         <p className="min-w-0 truncate">
           <span className="text-ink-100">{change.path}</span>
           {change.origPath && <span className="text-ink-500"> ← {change.origPath}</span>}
-          <span className="ml-2 font-mono text-[10px] text-ink-500">{side}</span>
+          <span className="ml-gutter-sm text-ink-500">{side}</span>
         </p>
-        <span className="flex shrink-0 items-center gap-3">
+        <span className="flex shrink-0 items-center gap-gutter-md">
           {loading && <span className="text-ink-500">chargement…</span>}
           {!deletedOnDisk && (
-            <button type="button" onClick={() => onOpenFile(fileUri)} className="text-ink-300 hover:text-ink-100">
+            <button type="button" onClick={() => onOpenFile(fileUri)} className="text-signal-400 hover:underline">
               Ouvrir le fichier
             </button>
           )}
           <button type="button" onClick={onClose} className="text-ink-300 hover:text-ink-100">
-            Fermer le diff
+            Fermer
           </button>
         </span>
       </div>
       <div className="relative min-h-0 flex-1">
         <div ref={container} className="absolute inset-0" />
       </div>
-    </main>
+    </div>
   );
 }

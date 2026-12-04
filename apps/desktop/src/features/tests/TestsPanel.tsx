@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as monaco from "monaco-editor";
 
 import type { OpenOptions } from "../../editor/tabs";
@@ -13,7 +13,9 @@ import {
   type TestRunner,
   type TestTarget,
 } from "../../ipc";
-import { Button, Tag } from "../../shell/ui";
+import { CircleCheck, CircleX, Circle, Play, Square } from "lucide-react";
+
+import { Button, SectionLabel, Tag } from "../../shell/ui";
 
 const MAX_LOGS = 2000;
 
@@ -63,6 +65,7 @@ export function TestsPanel({
   const [failedOnly, setFailedOnly] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [focused, setFocused] = useState<{ file: string; name: string } | null>(null);
   const logEnd = useRef<HTMLDivElement>(null);
 
   const onEvent = useCallback((e: TestEvent) => {
@@ -158,183 +161,213 @@ export function TestsPanel({
       return next;
     });
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b border-ink-800 px-4 py-2 text-xs">
-        {targets && targets.length > 1 ? (
-          <span className="flex shrink-0 gap-1" role="group" aria-label="Lanceur de tests">
-            {targets.map((t) => (
-              <button
-                key={t.runner}
-                type="button"
-                aria-pressed={t.runner === selected}
-                disabled={run?.running}
-                onClick={() => setSelected(t.runner)}
-                className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
-                  t.runner === selected ? "border-signal-400/60 text-signal-400" : "border-ink-700 text-ink-500 hover:text-ink-300"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </span>
-        ) : (
-          target && <Tag tone="info">{target.label}</Tag>
-        )}
-        <span className="min-w-0 truncate font-mono text-[11px] text-ink-300" title={run?.command ?? target?.command ?? ""}>
-          {run?.command || target?.command || "—"}
-        </span>
-        {run?.running && <Tag tone="info">en cours…</Tag>}
-        {run && !run.running && report && (
-          <span className="flex shrink-0 items-center gap-1.5">
-            <Tag tone={report.failed > 0 ? "err" : "ok"}>
-              {report.failed > 0 ? `${report.failed} échec${report.failed > 1 ? "s" : ""}` : "tout passe"}
-            </Tag>
-            <span className="font-mono text-[11px] text-ink-500">
-              {report.passed} ✓ · {report.failed} ✕ · {report.skipped} ○ · {formatDuration(run.durationMs)}
-            </span>
-          </span>
-        )}
-        {run && !run.running && !report && <Tag tone="warn">sans résultats</Tag>}
-        <span className="ml-auto flex shrink-0 items-center gap-2">
-          {report && report.failed > 0 && (
-            <label className="flex items-center gap-1.5 text-ink-300">
-              <input
-                type="checkbox"
-                checked={failedOnly}
-                onChange={(e) => setFailedOnly(e.target.checked)}
-                className="accent-signal-400"
-              />
-              échecs seulement
-            </label>
-          )}
-          {run?.running ? (
-            <Button onClick={stop}>Arrêter</Button>
-          ) : (
-            <Button variant="primary" onClick={() => void start()} disabled={blocked !== null} title={blocked ?? undefined}>
-              {run ? "Relancer les tests" : "Lancer les tests"}
-            </Button>
-          )}
-        </span>
-      </div>
+  const allTests = (report?.files ?? []).flatMap((f) => f.tests.map((t) => ({ file: f.path, test: t })));
+  const firstFailed = allTests.find((x) => x.test.status === "failed") ?? null;
+  const detail =
+    (focused && allTests.find((x) => x.file === focused.file && x.test.name === focused.name)) || firstFailed;
+  const stat = (label: string, value: ReactNode, tone = "text-ink-100") => (
+    <span>
+      <span className="text-ink-500">{label} </span>
+      <span className={`tabular-nums ${tone}`}>{value}</span>
+    </span>
+  );
 
-      <div className="min-h-0 flex-1 overflow-auto bg-ink-900/40">
-        {!run ? (
-          <p className="flex h-full items-center justify-center px-8 text-center text-sm text-ink-500">
-            {blocked ?? "Lancez les tests pour afficher les résultats ici."}
-          </p>
-        ) : run.running && !report ? (
-          <p className="flex h-full items-center justify-center text-sm text-ink-500">Exécution des tests…</p>
-        ) : !report ? (
-          <p className="flex h-full items-center justify-center px-8 text-center text-sm text-flare-400">
-            {run.error ?? "Aucun résultat."}
-          </p>
-        ) : files.length === 0 ? (
-          <p className="flex h-full items-center justify-center text-sm text-ink-500">Aucun test trouvé.</p>
-        ) : (
-          <ul className="py-1 text-xs">
-            {files.map((f) => {
+  return (
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex shrink-0 items-center justify-between gap-gutter-md border-b border-ink-800 bg-ink-900 px-gutter-lg py-gutter-sm">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-gutter-md gap-y-1 font-mono text-code-sm">
+            {report ? (
+              <>
+                {stat("Total", report.passed + report.failed + report.skipped)}
+                {stat("Réussis", report.passed, "text-signal-400")}
+                {stat("Échoués", report.failed, report.failed > 0 ? "text-flare-400" : "text-ink-100")}
+                {stat("Ignorés", report.skipped, "text-ink-300")}
+                {stat("Durée", formatDuration(run?.durationMs) || "—")}
+              </>
+            ) : (
+              <span className="truncate text-ink-500" title={run?.command ?? target?.command ?? ""}>
+                {run?.command || target?.command || "Aucun lanceur détecté"}
+              </span>
+            )}
+            {run?.running && <Tag tone="info">en cours…</Tag>}
+            {run && !run.running && !report && <Tag tone="warn">sans résultats</Tag>}
+          </div>
+          <div className="flex shrink-0 items-center gap-gutter-xs">
+            {targets && targets.length > 1 && (
+              <select
+                aria-label="Lanceur de tests"
+                value={selected ?? ""}
+                disabled={run?.running}
+                onChange={(e) => setSelected(e.target.value as TestRunner)}
+                className="rounded-sm border border-ink-800 bg-ink-950 px-gutter-xs py-0.5 font-mono text-code-sm text-ink-100"
+              >
+                {targets.map((t) => (
+                  <option key={t.runner} value={t.runner}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            {targets && targets.length === 1 && target && <Tag tone="info">{target.label}</Tag>}
+            {report && report.failed > 0 && (
+              <Button variant={failedOnly ? "primary" : "secondary"} onClick={() => setFailedOnly((f) => !f)}>
+                Échecs seulement
+              </Button>
+            )}
+            {run?.running ? (
+              <Button onClick={stop}>
+                <Square className="size-3" aria-hidden />
+                Arrêter
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => void start()} disabled={blocked !== null} title={blocked ?? undefined}>
+                <Play className="size-3.5" aria-hidden />
+                {run ? "Relancer les tests" : "Lancer les tests"}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <main className="min-h-0 flex-1 space-y-gutter-md overflow-y-auto bg-ink-950 p-gutter-lg">
+          {!run ? (
+            <p className="flex h-full items-center justify-center px-8 text-center text-body-md text-ink-500">
+              {blocked ?? "Lancez les tests pour afficher les résultats ici."}
+            </p>
+          ) : run.running && !report ? (
+            <p className="flex h-full items-center justify-center text-body-md text-ink-500">Exécution des tests…</p>
+          ) : !report ? (
+            <p className="flex h-full items-center justify-center px-8 text-center text-body-md text-flare-400">
+              {run.error ?? "Aucun résultat."}
+            </p>
+          ) : files.length === 0 ? (
+            <p className="flex h-full items-center justify-center text-body-md text-ink-500">Aucun test trouvé.</p>
+          ) : (
+            files.map((f) => {
               const failed = f.tests.filter((t) => t.status === "failed").length;
+              const passed = f.tests.filter((t) => t.status === "passed").length;
               const closed = collapsed.has(f.path);
               return (
-                <li key={f.path}>
+                <section key={f.path} className="overflow-hidden rounded-md border border-ink-800">
                   <button
                     type="button"
                     onClick={() => toggle(f.path)}
-                    className="flex w-full items-center gap-2 px-4 py-1 text-left hover:bg-ink-900"
+                    aria-expanded={!closed}
+                    className="flex w-full items-center justify-between gap-gutter-md border-b border-ink-800 bg-ink-900 px-gutter-md py-gutter-xs text-left font-mono text-code-sm"
                   >
-                    <span className="w-3 text-ink-500">{closed ? "▸" : "▾"}</span>
-                    <span className={failed > 0 ? "text-flare-400" : "text-signal-400"}>{failed > 0 ? "✕" : "✓"}</span>
-                    <span className="truncate font-mono text-[11px] text-ink-100">{f.path}</span>
-                    <span className="ml-auto shrink-0 text-[10px] text-ink-500">
-                      {f.tests.length} test{f.tests.length > 1 ? "s" : ""}
+                    <span className="truncate text-ink-100">
+                      <span className="mr-gutter-xs text-ink-500">{closed ? "▸" : "▾"}</span>
+                      {f.path}
+                    </span>
+                    <span className={`shrink-0 tabular-nums ${failed > 0 ? "text-flare-400" : "text-signal-400"}`}>
+                      {failed > 0 && `${failed} échoué${failed > 1 ? "s" : ""} · `}
+                      {passed} réussi{passed > 1 ? "s" : ""}
                     </span>
                   </button>
                   {!closed && (
-                    <ul>
+                    <ul className="divide-y divide-ink-800 text-body-sm">
                       {f.tests.map((t, i) => (
-                        <TestRow key={`${t.name}-${i}`} test={t} onOpen={open} />
+                        <TestRow
+                          key={`${t.name}-${i}`}
+                          test={t}
+                          active={detail?.file === f.path && detail.test.name === t.name}
+                          onSelect={() => setFocused({ file: f.path, name: t.name })}
+                        />
                       ))}
                     </ul>
                   )}
-                </li>
+                </section>
               );
-            })}
-          </ul>
-        )}
+            })
+          )}
+        </main>
+
+        <div className="shrink-0 border-t border-ink-800 bg-ink-900">
+          <button
+            type="button"
+            onClick={() => setLogsOpen((o) => !o)}
+            className="flex h-8 w-full items-center gap-gutter-sm px-gutter-md text-left text-label-sm tracking-wider text-ink-300 uppercase hover:text-ink-100"
+          >
+            {logsOpen ? "▾" : "▸"} Sortie
+            <span className="font-mono text-code-sm tracking-normal text-ink-500 normal-case">{logs.length} lignes</span>
+          </button>
+          {logsOpen && (
+            <div className="h-44 overflow-auto bg-ink-950 px-gutter-md py-gutter-xs font-mono text-code-sm">
+              {logs.map((l, i) => (
+                <p
+                  key={i}
+                  className={`break-all whitespace-pre-wrap ${
+                    l.stream === "stderr" ? "text-ink-500" : l.stream === "system" ? "text-signal-400" : "text-ink-300"
+                  }`}
+                >
+                  {l.line}
+                </p>
+              ))}
+              <div ref={logEnd} />
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="shrink-0 border-t border-ink-800 bg-ink-950">
-        <button
-          type="button"
-          onClick={() => setLogsOpen((o) => !o)}
-          className="flex w-full items-center gap-2 px-4 py-1.5 text-left font-mono text-[10px] tracking-[0.2em] text-ink-500 hover:text-ink-300"
-        >
-          {logsOpen ? "▾" : "▸"} SORTIE
-          <span className="tracking-normal">({logs.length} lignes)</span>
-        </button>
-        {logsOpen && (
-          <div className="h-44 overflow-auto px-4 pb-2 font-mono text-[11px] leading-relaxed">
-            {logs.map((l, i) => (
-              <p
-                key={i}
-                className={`break-all whitespace-pre-wrap ${
-                  l.stream === "stderr" ? "text-ink-500" : l.stream === "system" ? "text-signal-400" : "text-ink-300"
-                }`}
-              >
-                {l.line}
-              </p>
-            ))}
-            <div ref={logEnd} />
+      {detail && (
+        <aside aria-label="Détail du test" className="flex w-80 shrink-0 flex-col justify-between border-l border-ink-800 bg-ink-900">
+          <div className="space-y-gutter-md overflow-y-auto p-gutter-md">
+            <div className="space-y-gutter-xs">
+              <Tag tone={detail.test.status === "failed" ? "err" : detail.test.status === "passed" ? "ok" : "info"}>
+                {STATUS_GLYPH[detail.test.status].label}
+              </Tag>
+              <h2 className="text-title-sm text-ink-100">{detail.test.name}</h2>
+              <span className="block font-mono text-code-sm text-signal-400">
+                {detail.test.location ? `${detail.test.location.path}:${detail.test.location.line}` : detail.file}
+              </span>
+              {detail.test.durationMs != null && (
+                <span className="block font-mono text-code-sm text-ink-500">{formatDuration(detail.test.durationMs)}</span>
+              )}
+            </div>
+            {detail.test.message && (
+              <div className="space-y-gutter-xs">
+                <SectionLabel>Message</SectionLabel>
+                <pre className="max-h-96 overflow-auto rounded border border-ink-800 bg-ink-950 p-gutter-sm font-mono text-code-sm whitespace-pre-wrap text-ink-300">
+                  {detail.test.message}
+                </pre>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+          <div className="flex items-center gap-gutter-sm border-t border-ink-800 bg-ink-850 p-gutter-md">
+            <Button
+              wide
+              disabled={!detail.test.location}
+              onClick={() => detail.test.location && open(detail.test.location)}
+            >
+              Aller à la source
+            </Button>
+            <Button wide variant="primary" disabled={blocked !== null || run?.running} onClick={() => void start()}>
+              Relancer
+            </Button>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }
 
-function TestRow({ test, onOpen }: { test: TestCase; onOpen: (loc: SourceLocation) => void }) {
-  const s = STATUS_GLYPH[test.status];
-  const loc = test.location;
+function TestRow({ test, active, onSelect }: { test: TestCase; active: boolean; onSelect: () => void }) {
+  const Icon = test.status === "passed" ? CircleCheck : test.status === "failed" ? CircleX : Circle;
   return (
-    <li className="pl-9">
-      <div className="flex items-center gap-2 py-0.5 pr-4">
-        <span className={s.className} title={s.label}>
-          {s.glyph}
-        </span>
-        {loc ? (
-          <button
-            type="button"
-            onClick={() => onOpen(loc)}
-            title={`Ouvrir ${loc.path}:${loc.line}`}
-            className={`truncate text-left hover:underline ${test.status === "skipped" ? "text-ink-500" : "text-ink-100"}`}
-          >
-            {test.name}
-          </button>
-        ) : (
+    <li>
+      <button
+        type="button"
+        onClick={onSelect}
+        className={`flex w-full items-center justify-between gap-gutter-md px-gutter-md py-gutter-xs text-left ${
+          test.status === "failed" ? "border-l-2 border-flare-400 bg-flare-400/10" : "border-l-2 border-transparent"
+        } ${active ? "bg-ink-800" : "hover:bg-ink-900"}`}
+      >
+        <span className="flex min-w-0 items-center gap-gutter-xs">
+          <Icon className={`size-[15px] shrink-0 ${STATUS_GLYPH[test.status].className}`} aria-label={STATUS_GLYPH[test.status].label} />
           <span className={`truncate ${test.status === "skipped" ? "text-ink-500" : "text-ink-100"}`}>{test.name}</span>
-        )}
-        <span className="ml-auto shrink-0 font-mono text-[10px] text-ink-500">{formatDuration(test.durationMs)}</span>
-      </div>
-      {test.status === "failed" && (test.message || loc) && (
-        <div className="mr-4 mb-2 rounded border border-flare-400/30 bg-flare-400/5 px-3 py-2">
-          {loc && (
-            <button
-              type="button"
-              onClick={() => onOpen(loc)}
-              className="mb-1 font-mono text-[11px] text-flare-400 hover:underline"
-            >
-              {loc.path}:{loc.line}
-              {loc.column != null ? `:${loc.column}` : ""}
-            </button>
-          )}
-          {test.message && (
-            <pre className="max-h-48 overflow-auto font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink-300">
-              {test.message}
-            </pre>
-          )}
-        </div>
-      )}
+        </span>
+        <span className="shrink-0 font-mono text-code-sm text-ink-500 tabular-nums">{formatDuration(test.durationMs)}</span>
+      </button>
     </li>
   );
 }

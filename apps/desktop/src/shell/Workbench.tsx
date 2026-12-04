@@ -1,7 +1,23 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type * as monaco from "monaco-editor";
+import {
+  Blocks,
+  ChevronDown,
+  ChevronsUpDown,
+  FlaskConical,
+  FolderOpen,
+  GitCommitHorizontal,
+  Keyboard,
+  LayoutTemplate,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  SquareKanban,
+  SquareTerminal,
+  type LucideIcon,
+} from "lucide-react";
 
-import { closeFolder, openFolderDialog, setTrust } from "../app/actions";
+import { closeFolder, openFolder, openFolderDialog, setTrust } from "../app/actions";
 import { quickOpen } from "../editor/commands";
 import { showPalette, type ShellCommand } from "../editor/palette";
 import { setupEditor, type EditorSession } from "../editor/setup";
@@ -10,45 +26,62 @@ import { EditorArea } from "../features/editor/EditorArea";
 import { Explorer } from "../features/explorer/Explorer";
 import { ExtensionsPanel } from "../features/extensions/ExtensionsPanel";
 import { PreviewPanel } from "../features/preview/PreviewPanel";
-import { DiffView, type DiffTarget } from "../features/scm/DiffView";
+import { GitWorkspace } from "../features/scm/GitWorkspace";
+import { type DiffTarget } from "../features/scm/DiffView";
 import { ScmPanel } from "../features/scm/ScmPanel";
 import { useScm } from "../features/scm/useScm";
 import { SearchPanel } from "../features/search/SearchPanel";
 import { TaskBoard } from "../features/tasks/TaskBoard";
 import { TerminalPanel } from "../features/terminal/TerminalPanel";
 import { TestsPanel } from "../features/tests/TestsPanel";
-import { errorMessage, type ExtHostInfo, type Workspace } from "../ipc";
-import { Button, Logo, Tag } from "./ui";
+import { errorMessage, ipc, type ExtHostInfo, type Workspace } from "../ipc";
+import { LogoMark } from "./logo-mark";
+import { Menu, type MenuItem } from "./Menu";
+import { Button } from "./ui";
 
-type SideView = "explorer" | "search" | "scm";
-/** Zone centrale : éditeur, tâches, aperçu, tests ou diff Git (tous montés sauf les tâches et le diff). */
-type CenterView = "editor" | "tasks" | "preview" | "tests" | "diff";
+/** Espaces de travail du rail de navigation. */
+type View = "files" | "search" | "preview" | "tasks" | "git" | "tests" | "extensions";
+
+const VIEWS: { id: View; label: string; title: string; icon: LucideIcon; shortcut?: string }[] = [
+  { id: "files", label: "Files", title: "Fichiers et éditeur", icon: FolderOpen, shortcut: "Ctrl+Maj+E" },
+  { id: "search", label: "Search", title: "Rechercher dans les fichiers", icon: Search, shortcut: "Ctrl+Maj+F" },
+  { id: "preview", label: "Preview", title: "Aperçu web et éditeur visuel", icon: LayoutTemplate },
+  { id: "tasks", label: "Tasks", title: "Tableau des tâches", icon: SquareKanban },
+  { id: "git", label: "Git", title: "Contrôle de source", icon: GitCommitHorizontal, shortcut: "Ctrl+Maj+G" },
+  { id: "tests", label: "Tests", title: "Tests du projet", icon: FlaskConical },
+  { id: "extensions", label: "Ext.", title: "Extensions (Open VSX)", icon: Blocks, shortcut: "Ctrl+Maj+X" },
+];
+
+const SHORTCUTS: [string, string][] = [
+  ["Ctrl+Maj+P / F1", "Palette de commandes"],
+  ["Ctrl+P", "Ouvrir un fichier"],
+  ["Ctrl+Maj+E", "Fichiers"],
+  ["Ctrl+Maj+F", "Rechercher dans les fichiers"],
+  ["Ctrl+Maj+G", "Git"],
+  ["Ctrl+Maj+X", "Extensions"],
+  ["Ctrl+`", "Terminal"],
+  ["Ctrl+S", "Enregistrer"],
+  ["Ctrl+W", "Fermer l'onglet"],
+  ["Ctrl+Entrée", "Valider (panneau Git)"],
+];
 
 /** Raccourcis globaux, interceptés avant l'éditeur et le terminal. */
 type Shortcut = { match: (e: KeyboardEvent) => boolean; run: () => void };
 
 const ctrl = (e: KeyboardEvent) => e.ctrlKey || e.metaKey;
 
-/** Interface principale d'un dossier ouvert. */
+/** Interface principale d'un dossier ouvert : barre globale, rail de navigation, espace de la vue. */
 export function Workbench({ workspace, extHost }: { workspace: Workspace; extHost: ExtHostInfo & { workspace: string } }) {
   const [session, setSession] = useState<EditorSession | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tabs] = useState(() => new TabsController());
   const { active } = useSyncExternalStore(tabs.subscribe, tabs.getSnapshot);
-  const [side, setSide] = useState<SideView>("explorer");
+  const [view, setView] = useState<View>("files");
   const [searchFocus, setSearchFocus] = useState(0);
   const [terminalOpen, setTerminalOpen] = useState(false);
-  const [center, setCenter] = useState<CenterView>("editor");
   const [diff, setDiff] = useState<DiffTarget | null>(null);
+  const [recent, setRecent] = useState<Workspace[]>([]);
   const scm = useScm(workspace.trusted);
-  const showDiff = (target: DiffTarget) => {
-    setDiff(target);
-    setCenter("diff");
-  };
-  const closeDiff = () => {
-    setDiff(null);
-    setCenter("editor");
-  };
 
   useEffect(() => {
     setupEditor({
@@ -61,45 +94,36 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       .catch((e: unknown) => setError(errorMessage(e)));
   }, [extHost, workspace.trusted]);
 
+  useEffect(() => {
+    ipc.workspaceRecent(8).then(
+      (list) => setRecent(list.filter((w) => w.id !== workspace.id)),
+      () => setRecent([]),
+    );
+  }, [workspace.id]);
+
   const onError = useCallback((message: string) => setError(message), []);
   const run = useCallback(
     (action: () => Promise<unknown>) => void action().catch((e: unknown) => setError(errorMessage(e))),
     [],
   );
   const openFile = (uri: monaco.Uri, options?: OpenOptions) => {
-    setCenter("editor");
+    setView((v) => (v === "files" || v === "search" || v === "extensions" ? v : "files"));
     run(() => tabs.open(uri, options));
   };
+  const show = useCallback((v: View) => {
+    setView(v);
+    if (v === "search") setSearchFocus((n) => n + 1);
+  }, []);
 
   const shellCommands = (): ShellCommand[] => [
     { id: "dc.openFolder", label: "Ouvrir un dossier…", run: openFolderDialog },
     { id: "dc.closeFolder", label: "Fermer le dossier", run: closeFolder },
     { id: "dc.quickOpen", label: "Ouvrir un fichier… (Ctrl+P)", run: quickOpen },
-    {
-      id: "dc.search",
-      label: "Rechercher dans les fichiers (Ctrl+Maj+F)",
-      run: () => {
-        setSide("search");
-        setSearchFocus((n) => n + 1);
-      },
-    },
-    { id: "dc.explorer", label: "Afficher l'explorateur (Ctrl+Maj+E)", run: () => setSide("explorer") },
-    { id: "dc.scm", label: "Afficher le contrôle de source Git (Ctrl+Maj+G)", run: () => setSide("scm") },
-    {
-      id: "dc.tasks",
-      label: "Afficher / masquer les tâches",
-      run: () => setCenter((c) => (c === "tasks" ? "editor" : "tasks")),
-    },
-    {
-      id: "dc.preview",
-      label: "Afficher / masquer l'aperçu web",
-      run: () => setCenter((c) => (c === "preview" ? "editor" : "preview")),
-    },
-    {
-      id: "dc.tests",
-      label: "Afficher / masquer les tests",
-      run: () => setCenter((c) => (c === "tests" ? "editor" : "tests")),
-    },
+    ...VIEWS.map((v) => ({
+      id: `dc.view.${v.id}`,
+      label: `Afficher : ${v.title}${v.shortcut ? ` (${v.shortcut})` : ""}`,
+      run: () => show(v.id),
+    })),
     { id: "dc.terminal", label: "Afficher / masquer le terminal (Ctrl+`)", run: () => setTerminalOpen((o) => !o) },
     { id: "dc.save", label: "Enregistrer le fichier (Ctrl+S)", run: () => tabs.save() },
     {
@@ -121,15 +145,10 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
     const shortcuts: Shortcut[] = [
       { match: (e) => (ctrl(e) && e.shiftKey && e.code === "KeyP") || e.key === "F1", run: palette },
       { match: (e) => ctrl(e) && !e.shiftKey && e.code === "KeyP", run: () => run(quickOpen) },
-      {
-        match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyF",
-        run: () => {
-          setSide("search");
-          setSearchFocus((n) => n + 1);
-        },
-      },
-      { match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyE", run: () => setSide("explorer") },
-      { match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyG", run: () => setSide("scm") },
+      { match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyF", run: () => show("search") },
+      { match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyE", run: () => show("files") },
+      { match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyG", run: () => show("git") },
+      { match: (e) => ctrl(e) && e.shiftKey && e.code === "KeyX", run: () => show("extensions") },
       { match: (e) => ctrl(e) && e.code === "Backquote", run: () => setTerminalOpen((o) => !o) },
     ];
     const onKey = (e: KeyboardEvent) => {
@@ -141,83 +160,139 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [session, run]);
+    // `palette` lit l'état courant à chaque appel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, run, show]);
 
-  const sideTab = (view: SideView, label: string, hint: string) => (
-    <button
-      type="button"
-      title={hint}
-      aria-pressed={side === view}
-      onClick={() => {
-        setSide(view);
-        if (view === "search") setSearchFocus((n) => n + 1);
-      }}
-      className={`font-mono text-[11px] tracking-[0.2em] ${side === view ? "text-ink-100" : "text-ink-500 hover:text-ink-300"}`}
-    >
-      {label}
-    </button>
-  );
+  const current = VIEWS.find((v) => v.id === view)!;
+  const dock = view === "files" || view === "search" || view === "extensions" || view === "git";
+  const editorVisible = view === "files" || view === "search" || view === "extensions";
+
+  const projectItems: MenuItem[] = [
+    ...recent.map((w) => ({
+      key: w.id,
+      label: (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate">{w.name}</span>
+          <span className="truncate font-mono text-code-sm text-ink-500">{w.path}</span>
+        </span>
+      ),
+      onSelect: () => run(() => openFolder(w.path)),
+    })),
+    ...(recent.length ? (["separator"] as const) : []),
+    { key: "open", label: "Ouvrir un dossier…", onSelect: () => run(openFolderDialog) },
+    { key: "close", label: "Fermer le dossier", onSelect: () => run(closeFolder) },
+  ];
 
   return (
-    <div className="flex h-screen flex-col bg-ink-950 text-ink-100 scheme-dark">
-      <header className="flex h-11 shrink-0 items-center justify-between gap-4 border-b border-ink-800 px-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Logo />
-          <span className="truncate text-sm text-ink-300" title={workspace.path}>
-            {workspace.name}
+    <div className="flex h-screen flex-col bg-ink-950 font-sans text-ink-100 antialiased scheme-dark">
+      {/* BARRE GLOBALE (40 px) */}
+      <header className="flex h-10 shrink-0 items-center justify-between gap-gutter-md border-b border-ink-800 bg-ink-900 px-gutter-md">
+        <div className="flex min-w-0 items-center gap-gutter-sm">
+          <div className="flex items-center gap-gutter-xs border-r border-ink-800 pr-gutter-sm">
+            <LogoMark className="size-4" />
+            <span className="font-display text-title-sm tracking-tight">DESIGN CODE</span>
+          </div>
+
+          <Menu
+            label="Changer de projet"
+            items={projectItems}
+            trigger={
+              <>
+                <span
+                  className={`size-2 rounded-full ${workspace.trusted ? "bg-signal-400" : "bg-flare-400"}`}
+                  title={workspace.trusted ? "Dossier approuvé" : "Mode restreint"}
+                  aria-hidden
+                />
+                <span className="max-w-48 truncate text-label-md">{workspace.name}</span>
+                {scm.status?.branch && <span className="font-mono text-code-sm text-ink-500">{scm.status.branch}</span>}
+                <ChevronsUpDown className="size-3.5 text-ink-500" aria-hidden />
+              </>
+            }
+          />
+
+          <span className="text-ink-600" aria-hidden>
+            /
           </span>
-          {workspace.trusted ? <Tag tone="ok">approuvé</Tag> : <Tag tone="warn">mode restreint</Tag>}
+
+          <Menu
+            label="Changer d'espace de travail"
+            items={VIEWS.map((v) => ({
+              key: v.id,
+              label: (
+                <>
+                  <v.icon className="size-3.5 text-signal-400" aria-hidden />
+                  {v.title}
+                </>
+              ),
+              hint: v.shortcut,
+              onSelect: () => show(v.id),
+            }))}
+            trigger={
+              <span className="inline-flex items-center gap-gutter-xs rounded-sm border border-ink-800 bg-ink-850 px-gutter-sm py-0.5">
+                <current.icon className="size-3.5 text-signal-400" aria-hidden />
+                <span className="text-label-sm">{current.label}</span>
+                <ChevronDown className="size-3.5 text-ink-500" aria-hidden />
+              </span>
+            }
+          />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {session ? (
-            <Tag tone="ok" title="Extension Host Node (serveur VSCodium)">
-              extension host · {session.authority}
-            </Tag>
-          ) : (
-            !error && <Tag tone="info">connexion…</Tag>
-          )}
-          {session && (
-            <>
-              <Button onClick={palette} title="Palette de commandes (Ctrl+Maj+P)">
-                Commandes
-              </Button>
-              <Button
-                onClick={() => setCenter((c) => (c === "tasks" ? "editor" : "tasks"))}
-                variant={center === "tasks" ? "primary" : "ghost"}
-                title="Tableau des tâches du dossier"
-              >
-                Tâches
-              </Button>
-              <Button
-                onClick={() => setCenter((c) => (c === "preview" ? "editor" : "preview"))}
-                variant={center === "preview" ? "primary" : "ghost"}
-                title="Aperçu web du projet (script dev)"
-              >
-                Aperçu
-              </Button>
-              <Button
-                onClick={() => setCenter((c) => (c === "tests" ? "editor" : "tests"))}
-                variant={center === "tests" ? "primary" : "ghost"}
-                title="Tests du projet (Vitest, Jest, bun test, cargo test)"
-              >
-                Tests
-              </Button>
-              <Button onClick={() => setTerminalOpen((o) => !o)} title="Afficher / masquer le terminal (Ctrl+`)">
-                Terminal
-              </Button>
-            </>
-          )}
-          <Button onClick={() => run(openFolderDialog)}>Ouvrir…</Button>
-          <Button onClick={() => run(closeFolder)}>Fermer le dossier</Button>
+
+        <button
+          type="button"
+          onClick={palette}
+          disabled={!session}
+          className="hidden w-72 min-w-0 items-center justify-between gap-gutter-md rounded border border-ink-800 bg-ink-950 px-gutter-sm py-1 transition-colors duration-100 hover:border-ink-600 md:flex"
+        >
+          <span className="flex min-w-0 items-center gap-gutter-xs text-ink-500">
+            <Search className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate text-body-sm">Fichiers ou commandes…</span>
+          </span>
+          <kbd className="shrink-0 rounded-sm border border-ink-800 bg-ink-800 px-gutter-xs font-mono text-code-sm text-ink-500">
+            Ctrl+Maj+P
+          </kbd>
+        </button>
+
+        <div className="flex shrink-0 items-center gap-gutter-xs">
+          <span
+            className="inline-flex items-center gap-gutter-xs rounded-sm border border-ink-800 bg-ink-800 px-gutter-sm py-0.5 text-label-sm"
+            title={session ? `Extension Host Node (serveur VSCodium) · ${session.authority}` : "Connexion à l'Extension Host…"}
+          >
+            <span className={`size-1.5 rounded-full ${session ? "bg-signal-400" : error ? "bg-flare-400" : "bg-ink-500"}`} aria-hidden />
+            Extension Host
+          </span>
+          <button
+            type="button"
+            onClick={() => run(() => setTrust(workspace.id, !workspace.trusted))}
+            title={workspace.trusted ? "Dossier approuvé — cliquer pour repasser en mode restreint" : "Mode restreint — cliquer pour faire confiance"}
+            aria-label={workspace.trusted ? "Repasser en mode restreint" : "Faire confiance à ce dossier"}
+            className={`inline-flex size-7 items-center justify-center rounded transition-colors duration-100 hover:bg-ink-800 ${
+              workspace.trusted ? "text-signal-400" : "text-flare-400"
+            }`}
+          >
+            {workspace.trusted ? <ShieldCheck className="size-4" aria-hidden /> : <ShieldAlert className="size-4" aria-hidden />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTerminalOpen((o) => !o)}
+            aria-pressed={terminalOpen}
+            title="Terminal (Ctrl+`)"
+            aria-label="Afficher / masquer le terminal"
+            className={`inline-flex size-7 items-center justify-center rounded transition-colors duration-100 hover:bg-ink-800 ${
+              terminalOpen ? "text-signal-400" : "text-ink-300"
+            }`}
+          >
+            <SquareTerminal className="size-4" aria-hidden />
+          </button>
         </div>
       </header>
 
       {!workspace.trusted && (
-        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-flare-400/30 bg-flare-400/10 px-4 py-2 text-xs text-ink-100">
+        <div className="flex shrink-0 items-center justify-between gap-gutter-lg border-b border-flare-400/30 bg-flare-400/10 px-gutter-lg py-gutter-xs text-body-sm">
           <p>
-            <strong className="font-semibold text-flare-400">Mode restreint.</strong> Les extensions qui ne déclarent pas
-            fonctionner sans confiance sont désactivées pour ce dossier. N&apos;approuvez que les dossiers dont vous
-            connaissez la provenance.
+            <strong className="font-semibold text-flare-400">Mode restreint.</strong> Extensions sans déclaration de
+            confiance, Git, aperçu et tests sont désactivés. N&apos;approuvez que les dossiers dont vous connaissez la
+            provenance.
           </p>
           <Button variant="primary" onClick={() => run(() => setTrust(workspace.id, true))}>
             Faire confiance à ce dossier
@@ -226,121 +301,168 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
       )}
 
       {error && (
-        <div role="alert" className="flex shrink-0 items-start justify-between gap-4 border-b border-flare-400/40 bg-flare-400/10 px-4 py-2">
-          <pre className="max-h-32 overflow-auto text-xs whitespace-pre-wrap text-flare-400">{error}</pre>
-          <button type="button" onClick={() => setError(null)} className="text-xs text-ink-300 hover:text-ink-100">
+        <div role="alert" className="flex shrink-0 items-start justify-between gap-gutter-lg border-b border-flare-400/40 bg-flare-400/10 px-gutter-lg py-gutter-xs">
+          <pre className="max-h-32 overflow-auto font-mono text-code-sm whitespace-pre-wrap text-flare-400">{error}</pre>
+          <button type="button" onClick={() => setError(null)} className="text-label-sm text-ink-300 hover:text-ink-100">
             Fermer
           </button>
         </div>
       )}
 
-      {session ? (
-        <div className="flex min-h-0 flex-1">
-          <section className="flex w-72 shrink-0 flex-col border-r border-ink-800">
-            <div className="flex items-center gap-4 border-b border-ink-800 px-4 py-2.5">
-              {sideTab("explorer", "EXPLORATEUR", "Explorateur (Ctrl+Maj+E)")}
-              {sideTab("search", "RECHERCHE", "Rechercher dans les fichiers (Ctrl+Maj+F)")}
-              {sideTab("scm", "GIT", "Contrôle de source (Ctrl+Maj+G)")}
-              {side === "explorer" && workspace.trusted && (
-                <button
-                  type="button"
-                  onClick={() => run(() => setTrust(workspace.id, false))}
-                  className="ml-auto text-[11px] whitespace-nowrap text-ink-500 hover:text-ink-300"
-                  title="Repasser ce dossier en mode restreint"
-                >
-                  retirer la confiance
-                </button>
-              )}
-            </div>
-            {/* Les deux vues restent montées : l'arborescence et la recherche gardent leur état. */}
-            <div className={side === "explorer" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-              <Explorer root={session.root} activeKey={active} onOpen={(uri) => openFile(uri)} />
-            </div>
-            <div className={side === "search" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-              <SearchPanel root={session.root} onOpen={openFile} focusSignal={searchFocus} />
-            </div>
-            <div className={side === "scm" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-              <ScmPanel
-                scm={scm}
-                trusted={workspace.trusted}
-                visible={side === "scm"}
-                selected={center === "diff" && diff ? { path: diff.change.path, staged: diff.staged } : null}
-                onDiff={(change, staged) => showDiff({ change, staged })}
-              />
-            </div>
-          </section>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className={center === "editor" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-              <EditorArea tabs={tabs} onError={onError} />
-            </div>
-            {/* Toujours monté : le serveur et ses journaux restent quand on revient à l'éditeur. */}
-            <div className={center === "preview" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-              <PreviewPanel root={session.root} trusted={workspace.trusted} visible={center === "preview"} onOpen={openFile} onError={onError} />
-            </div>
-            <div className={center === "tests" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-              <TestsPanel
-                root={session.root}
-                trusted={workspace.trusted}
-                visible={center === "tests"}
-                onOpen={openFile}
-                onError={onError}
-              />
-            </div>
-            {center === "diff" && diff && scm.status && (
-              <DiffView
-                key={`${diff.staged}-${diff.change.path}`}
-                workspaceRoot={session.root}
-                repoRoot={scm.status.root}
-                target={diff}
-                onOpenFile={(uri) => openFile(uri)}
-                onClose={closeDiff}
-                onError={onError}
-              />
-            )}
-            {center === "tasks" && (
-              <TaskBoard
-                root={session.root}
-                trusted={workspace.trusted}
-                activeKey={active}
-                onOpen={(uri) => openFile(uri)}
-                onError={onError}
-              />
-            )}
-            <div className={terminalOpen ? "h-72 shrink-0 border-t border-ink-800" : "hidden"}>
-              <TerminalPanel root={session.root} visible={terminalOpen} onError={onError} />
-            </div>
+      <div className="flex min-h-0 flex-1">
+        {/* RAIL DE NAVIGATION (56 px) */}
+        <nav aria-label="Espaces de travail" className="flex w-14 shrink-0 flex-col items-center justify-between border-r border-ink-800 bg-ink-900 py-gutter-sm">
+          <div className="flex w-full flex-col items-center gap-gutter-xs px-gutter-xs">
+            {VIEWS.map((v) => (
+              <RailButton key={v.id} active={view === v.id} onClick={() => show(v.id)} icon={v.icon} title={v.shortcut ? `${v.title} (${v.shortcut})` : v.title}>
+                {v.label}
+              </RailButton>
+            ))}
           </div>
-          {/* Masqué (pas démonté) pendant l'affichage des tâches, qui ont besoin de la largeur. */}
-          <div className={center === "editor" ? "flex" : "hidden"}>
-            <ExtensionsPanel authority={session.authority} trusted={workspace.trusted} />
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-1 items-center justify-center text-sm text-ink-500">
-          {error ? "L'éditeur n'a pas pu démarrer." : "Connexion à l'Extension Host…"}
-        </div>
-      )}
+          <Menu
+            label="Raccourcis clavier"
+            align="left"
+            items={[]}
+            header={
+              <div className="w-72 px-gutter-md py-gutter-xs">
+                <p className="pb-gutter-xs text-label-sm tracking-wider text-ink-300 uppercase">Raccourcis</p>
+                <ul className="space-y-1">
+                  {SHORTCUTS.map(([keys, what]) => (
+                    <li key={keys} className="flex justify-between gap-gutter-md text-body-sm">
+                      <span className="text-ink-300">{what}</span>
+                      <kbd className="font-mono text-code-sm text-ink-500">{keys}</kbd>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            }
+            trigger={<Keyboard className="size-4 text-ink-500" aria-hidden />}
+          />
+        </nav>
 
-      <footer className="flex h-6 shrink-0 items-center gap-4 border-t border-ink-800 px-3 font-mono text-[11px] text-ink-500">
+        {session ? (
+          <>
+            {/* DOCK GAUCHE : explorateur, recherche, extensions ou Git (montés en permanence pour garder leur état) */}
+            {dock && (
+              <aside className="flex w-72 shrink-0 flex-col border-r border-ink-800 bg-ink-900">
+                <div className={view === "files" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                  <DockTitle>Explorateur</DockTitle>
+                  <Explorer root={session.root} activeKey={active} onOpen={(uri) => openFile(uri)} />
+                </div>
+                <div className={view === "search" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                  <DockTitle>Recherche</DockTitle>
+                  <SearchPanel root={session.root} onOpen={openFile} focusSignal={searchFocus} />
+                </div>
+                <div className={view === "extensions" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                  <ExtensionsPanel authority={session.authority} trusted={workspace.trusted} />
+                </div>
+                <div className={view === "git" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                  <ScmPanel
+                    scm={scm}
+                    trusted={workspace.trusted}
+                    visible={view === "git"}
+                    selected={diff ? { path: diff.change.path, staged: diff.staged } : null}
+                    onDiff={(change, staged) => setDiff({ change, staged })}
+                  />
+                </div>
+              </aside>
+            )}
+
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className={editorVisible ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                <EditorArea tabs={tabs} onError={onError} />
+              </div>
+              {view === "git" && (
+                <GitWorkspace
+                  scm={scm}
+                  trusted={workspace.trusted}
+                  workspaceRoot={session.root}
+                  diff={diff}
+                  onOpenFile={(uri) => openFile(uri)}
+                  onCloseDiff={() => setDiff(null)}
+                  onError={onError}
+                />
+              )}
+              {/* Toujours montés : serveur, exécutions et journaux restent quand on change de vue. */}
+              <div className={view === "preview" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                <PreviewPanel root={session.root} trusted={workspace.trusted} visible={view === "preview"} onOpen={openFile} onError={onError} />
+              </div>
+              <div className={view === "tests" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                <TestsPanel root={session.root} trusted={workspace.trusted} visible={view === "tests"} onOpen={openFile} onError={onError} />
+              </div>
+              {view === "tasks" && (
+                <TaskBoard root={session.root} trusted={workspace.trusted} activeKey={active} onOpen={(uri) => openFile(uri)} onError={onError} />
+              )}
+              <div className={terminalOpen ? "h-72 shrink-0 border-t border-ink-800" : "hidden"}>
+                <TerminalPanel root={session.root} visible={terminalOpen} onError={onError} />
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-1 items-center justify-center text-body-md text-ink-500">
+            {error ? "L'éditeur n'a pas pu démarrer." : "Connexion à l'Extension Host…"}
+          </div>
+        )}
+      </div>
+
+      {/* BARRE D'ÉTAT */}
+      <footer className="flex h-6 shrink-0 items-center gap-gutter-lg border-t border-ink-800 bg-ink-900 px-gutter-md font-mono text-code-sm text-ink-500">
         {scm.status && (
           <button
             type="button"
-            onClick={() => setSide("scm")}
+            onClick={() => show("git")}
             title={`Dépôt : ${scm.status.root} — contrôle de source (Ctrl+Maj+G)`}
             className="flex items-center gap-1.5 hover:text-ink-100"
           >
-            <span className="text-signal-400">⎇</span>
+            <GitCommitHorizontal className="size-3.5 text-signal-400" aria-hidden />
             {scm.status.branch ?? "HEAD détachée"}
             {scm.status.changes.length > 0 && <span>· {scm.status.changes.length} modif.</span>}
             {scm.status.ahead > 0 && <span>↑{scm.status.ahead}</span>}
             {scm.status.behind > 0 && <span>↓{scm.status.behind}</span>}
           </button>
         )}
-        {!workspace.trusted && <span>Git désactivé (mode restreint)</span>}
+        {!workspace.trusted && <span className="text-flare-400">Mode restreint</span>}
         <span className="ml-auto truncate" title={workspace.path}>
           {workspace.path}
         </span>
       </footer>
+    </div>
+  );
+}
+
+function RailButton({
+  active,
+  onClick,
+  icon: Icon,
+  title,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: LucideIcon;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-current={active ? "page" : undefined}
+      className={`flex w-full flex-col items-center gap-0.5 rounded border py-gutter-xs transition-colors duration-100 ${
+        active ? "border-ink-700 bg-ink-800 text-signal-400" : "border-transparent text-ink-500 hover:bg-ink-800 hover:text-ink-100"
+      }`}
+    >
+      <Icon className="size-[17px]" strokeWidth={1.75} aria-hidden />
+      <span className="text-[10px] leading-3 font-medium">{children}</span>
+    </button>
+  );
+}
+
+function DockTitle({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex h-8 shrink-0 items-center border-b border-ink-800 px-gutter-md text-label-sm tracking-wider text-ink-300 uppercase">
+      {children}
     </div>
   );
 }

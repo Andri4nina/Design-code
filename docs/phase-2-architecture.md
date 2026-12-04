@@ -439,6 +439,17 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - **Rafraîchissement** : toutes les 3 s tant que la fenêtre a le focus, au retour du focus et après chaque opération.
 - Vérifié dans l'application (WebView2 + CDP, mode développement) sur un dépôt de démonstration : mode restreint → « Git désactivé » ; après approbation, branche, 1 fichier indexé et 3 modifications (M, U, D) ; diff de `src/math.ts` (coloration TypeScript, ajouts surlignés) ; ajout d'un fichier puis « tout indexer » ; commit depuis le panneau → commit réel dans le dépôt (4 fichiers), historique mis à jour ; modification faite hors de l'IDE détectée. Tests `dc-core` : 8 scénarios (index, renommage, versions, annulation, commit, dépôt vide, sous-dossier, chemins refusés). **Non vérifié** : la confirmation native d'annulation (boîte de dialogue système, couverte par les tests côté Rust), Linux/macOS, gros dépôts.
 
+## 11 duodecies. Refonte de l'interface (4 décembre 2026, v0.13.0)
+
+- **Système visuel** (`apps/desktop/src/index.css`, tokens `@theme` uniquement) : couleurs existantes conservées (ink / signal / flare), polices locales via `@fontsource` (Instrument Sans, Mulish, Spline Sans Mono — la CSP n'autorise que `'self'`), échelle de texte (`title-sm`, `body-*`, `label-*`, `code-*`), espacements `gutter-*` (4 → 24 px), rayons 4/6/8/12 px. Icônes : `lucide-react`.
+- **Coque** : barre supérieure de 40 px (projet et dossiers récents, branche, sélecteur de vue, palette, état de l'Extension Host, mode restreint, terminal), rail de navigation de 56 px, dock gauche de 288 px, inspecteurs à droite, barre d'état.
+- **Git** : branches locales avec bascule (`git switch`, après confirmation, branche existante uniquement), fichiers indexés / non indexés, frise des 12 derniers commits, diff au centre.
+- **Tâches** : vues Kanban et Liste, identifiant court `DC-XXXX`, inspecteur de la tâche à droite.
+- **Tests** : barre de synthèse (total, réussis, échoués, ignorés, durée), une carte par fichier, inspecteur du test choisi (message, emplacement, « Aller à la source »).
+- **Aperçu** : cadre de navigateur avec URL et rechargement, tailles Bureau / Tablette (768 px) / Mobile (390 px), fond pointillé, console du serveur repliable, inspecteur de l'éditeur visuel en dock droit.
+- Éléments de la maquette **non repris** car sans fonctionnalité réelle derrière : assistant IA, notifications, profil, qualité / CI, fusion de PR, push, calendrier.
+- Vérifié dans l'application (WebView2 + CDP) : Git (dépôt de démonstration), Tâches, Tests (Vitest : 1 réussi, 1 échoué, 1 ignoré, inspecteur sur l'échec), Aperçu (Vite, bascule Mobile, sélection d'un élément → inspecteur). Tests `dc-core` : branches et bascule.
+
 ## 12. Questions encore ouvertes
 
 1. **Plateforme du MVP** : Windows d'abord (hypothèse retenue dans ce document, M7) ou les trois ?
