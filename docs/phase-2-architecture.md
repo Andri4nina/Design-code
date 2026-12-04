@@ -322,7 +322,7 @@ Ordre conçu pour que chaque étape soit utilisable seule et taguée `v0.x.0-dev
 | M4 ✅ | **Extensions** | galerie Open VSX, installation/désinstallation, `.vsix`, page de compatibilité | 0.6.0 |
 | M5 ✅ | **Tâches** | tableau Kanban, liens fichiers/branches, Start Task (branche `feat/…`) | 0.7.0 |
 | M6 ✅ | **Preview web** | détection Vite/Next, lancement, panneau, logs | 0.8.0 |
-| M7 ✅ (partiel) | **Distribution Windows** | REH en ressource, installeur NSIS non signé ✅ ; mise à jour signée (clé updater) **reportée** (voir §11 septies) | 0.9.0 |
+| M7 ✅ | **Distribution Windows** | REH en ressource, installeur NSIS non signé (0.9.0) ; mise à jour automatique signée (voir §11 quindecies) | 0.9.0 / 0.16.0 |
 
 Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), agent IA (OpenCode), SonarQube, tests du projet utilisateur, CI/CD, Stitch, Linux/macOS signés.
 
@@ -468,8 +468,16 @@ Phase 4 (après le MVP) : éditeur visuel (React + Tailwind + Vite d'abord), age
 - **Prise en main** : premier lancement → « Je découvre » (visite guidée de 10 étapes, bulles placées en CSS à côté des éléments) ou « Je connais déjà » (nouveautés) ; nouveautés affichées à chaque changement de version ; menu Aide (?) en bas du rail.
 - **Correction** : la vue active est mémorisée par dossier ; un rechargement de la page (confiance, extensions, premier chargement de Vite) ne ramène plus sur Fichiers.
 
+## 11 quindecies. Mises à jour signées (4 décembre 2026, v0.16.0)
+
+- **Principe** (`tauri-plugin-updater`) : chaque installeur publié est signé avec une clé **minisign** propre à Design Code ; l'application garde la clé publique (`plugins.updater.pubkey` de `tauri.conf.json`) et refuse tout fichier dont la signature ne correspond pas. Indépendant de la signature Authenticode / Apple (toujours absente : avertissement SmartScreen / Gatekeeper au premier téléchargement, voir question 2).
+- **Clé privée** : générée par le mainteneur (`bun tauri signer generate`), protégée par mot de passe, conservée hors du dépôt ; seuls les secrets GitHub `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` la contiennent. Sa perte empêche de publier des mises à jour acceptées par les versions installées (il faudrait réinstaller à la main).
+- **Publication** (`.github/workflows/release.yml`) : avec les secrets, `tauri build` reçoit `tauri.updater.conf.json` (`createUpdaterArtifacts`) et produit les `.sig` ; macOS construit aussi l'archive `.app.tar.gz` (renommée par architecture). `.github/scripts/latest-json.mjs` écrit le manifeste `latest.json` (version, date, adresse et signature par plateforme : `windows-x86_64` installeur NSIS, `linux-x86_64` AppImage, `darwin-aarch64` / `darwin-x86_64`). Les releases sont marquées **« dernière »** (plus « pré-version ») : l'application lit `releases/latest/download/latest.json`. Le site affiche toujours « bêta » pour les versions 0.x. Les paquets .deb et .rpm ne se mettent pas à jour seuls.
+- **Dans l'application** : vérification 8 s après le démarrage puis toutes les 6 heures (silencieuse si hors ligne), ou depuis le menu Aide. La fenêtre attend la fin de l'accueil, des nouveautés et de la visite guidée ; « Plus tard » écarte la version jusqu'au prochain lancement. L'installation est refusée tant qu'un fichier ouvert n'est pas enregistré. Commandes Rust `update_check` / `update_install` (et non l'API JavaScript du plugin) : sous Windows le plugin lance l'installeur (mode `passive`) puis quitte par `exit(0)` sans `RunEvent::Exit` ; le crochet `on_before_exit` arrête d'abord l'Extension Host, l'aperçu et les tests.
+- Vérifié en local (mode développement, clé de test, manifeste servi sur `127.0.0.1`) : version proposée au démarrage ; installeur altéré d'un octet → « la signature de l'installeur ne correspond pas », rien d'installé, application ouverte ; installeur correctement signé → téléchargé, vérifié, Extension Host arrêté, installeur lancé, application fermée ; « à jour » quand la version publiée est la même ; fichier non enregistré → installation refusée ; fenêtre retenue pendant les nouveautés. **Non vérifié** : une vraie mise à jour d'une version installée à la suivante (première possible : 0.16.0 → 0.16.1, les versions ≤ 0.15 n'ont pas le module), macOS et Linux (remplacement de l'application puis redémarrage).
+
 ## 12. Questions encore ouvertes
 
 1. **Plateforme du MVP** : Windows d'abord (hypothèse retenue dans ce document, M7) ou les trois ?
-2. **Signature** : builds non signés jusqu'à la 1.0 ? Et pour la mise à jour automatique : qui garde la clé de signature updater, et les releases sont-elles publiées sur GitHub ?
+2. **Signature des installeurs** : Authenticode (Windows) et notarisation Apple restent à décider (certificat payant, ou programme gratuit pour projets open source). ~~Clé updater et hébergement~~ : tranché en v0.16.0 — clé gardée par le mainteneur et dans les secrets GitHub, releases publiées sur GitHub (voir §11 quindecies).
 3. ~~**IA par défaut**~~ : tranché en v0.15.0 — fournisseur gratuit sans clé par défaut, choix libre de l'utilisateur (voir §11 quattuordecies).

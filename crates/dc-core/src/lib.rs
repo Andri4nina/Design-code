@@ -15,6 +15,7 @@ pub mod runs;
 pub mod scm;
 pub mod tasks;
 pub mod testing;
+pub mod update;
 pub mod visual;
 pub mod workspace;
 
