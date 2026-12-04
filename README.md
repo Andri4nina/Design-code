@@ -65,15 +65,23 @@ bun run tauri dev
 
 Au démarrage, Design Code rouvre le dernier dossier ouvert (ou affiche l'écran d'accueil). La variable `DESIGN_CODE_WORKSPACE` impose un dossier, par exemple `apps/desktop/prototype-fixtures`. Un dossier jamais approuvé s'ouvre en **mode restreint**.
 
-### Installeur Windows
+### Installeurs (bêta, non signés)
 
-Installeur NSIS par utilisateur (pas de droits administrateur), **non signé** : Windows SmartScreen affiche un avertissement au premier lancement.
+| Système | Fichiers | Construit sur |
+| --- | --- | --- |
+| Windows 10/11 x64 | `*-setup.exe` (NSIS, par utilisateur, sans droits administrateur) | `windows-latest` |
+| macOS 11+ | `*_aarch64.dmg` (Apple Silicon), `*_x64.dmg` (Intel, compilation croisée) | `macos-latest` |
+| Linux x64 | `*.AppImage`, `*.deb`, `*.rpm` (WebKitGTK 4.1) | `ubuntu-22.04` |
+
+Build local (installeur de la plateforme courante) :
 
 ```powershell
-bun run tauri:bundle
+bun run ext-host:fetch; bun run tauri:bundle
 ```
 
-Le serveur VSCodium est embarqué (préparé par `ext-host:bundle`, sans les extensions de test). Fichier produit : `target/release/bundle/nsis/Design Code_<version>_x64-setup.exe`. Le workflow `release` construit le même installeur et le joint à une release GitHub **en brouillon** pour chaque tag `vX.Y.Z`.
+Le serveur VSCodium de la plateforme est embarqué (préparé par `ext-host:bundle`, sans les extensions de test). Le workflow `release` construit les installeurs des trois systèmes à chaque push sur `stage/test` (artefacts du run) et, pour un tag `vX.Y.Z`, les publie dans une **pré-version** GitHub avec `SHA256SUMS.txt`. Le site affiche automatiquement les fichiers de la dernière release publiée (page `/telecharger`).
+
+Non signés : SmartScreen avertit sous Windows ; sous macOS l'application (signature ad hoc, non notarisée) doit être débloquée avec `xattr -dr com.apple.quarantine "/Applications/Design Code.app"`.
 
 ## Contribuer
 

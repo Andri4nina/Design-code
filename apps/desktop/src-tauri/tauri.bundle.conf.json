@@ -4,12 +4,23 @@
     "resources": {
       "ext-host-bundle/": "ext-host/"
     },
+    "shortDescription": "Environnement de développement : code, aperçu, éditeur visuel, tâches et tests.",
+    "longDescription": "Design Code réunit l'éditeur de code (extensions Open VSX), l'aperçu web du projet, un éditeur visuel pour les classes Tailwind, un tableau de tâches relié aux branches Git et l'exécution des tests.",
+    "category": "DeveloperTool",
+    "homepage": "https://github.com/Andri4nina/Design-code",
     "windows": {
       "nsis": {
         "installMode": "currentUser",
         "languages": ["French", "English"],
         "displayLanguageSelector": false
       }
+    },
+    "linux": {
+      "deb": { "section": "devel" }
+    },
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "11.0"
     }
   }
 }
