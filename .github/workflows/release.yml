@@ -1,6 +1,6 @@
 # Installeurs Windows, Linux et macOS (non signés).
 #
-# - push sur stage/test : construit les trois installeurs (artefacts du run) pour les tester ;
+# - push sur stage/test touchant l'application : construit les installeurs (artefacts du run) pour les tester ;
 # - tag de production vX.Y.Z : les construit et les publie dans une release GitHub marquée
 #   « pré-version » (bêta), avec un fichier SHA256SUMS.txt ;
 # - lancement manuel : artefacts uniquement.
@@ -10,6 +10,8 @@ on:
   push:
     branches: ["stage/test"]
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    # Sur stage/test, seulement si l'application change (filtre ignoré pour les tags).
+    paths: ["apps/desktop/**", "crates/**", "Cargo.toml", "Cargo.lock"]
   workflow_dispatch:
 
 permissions:
