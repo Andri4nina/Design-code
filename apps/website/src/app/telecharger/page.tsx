@@ -48,6 +48,7 @@ const status = [
   { name: "Éditeur visuel", text: "Projets Vite + React + Tailwind : sélection dans l'aperçu, modification des classes, diff validé avant écriture.", ready: true },
   { name: "Tâches", text: "Tableau Kanban relié aux fichiers et aux branches Git (Start Task).", ready: true },
   { name: "Tests", text: "Vitest, Jest, bun test, cargo test : résultats par fichier, ligne en cause cliquable.", ready: true },
+  { name: "Git", text: "Fichiers modifiés, index, diff côte à côte, commit et historique (à partir de la 0.12).", ready: true },
   { name: "Agent IA, qualité du code, CI/CD", text: "Pas encore dans la bêta.", ready: false },
 ];
 

@@ -16,7 +16,7 @@ pub struct Switched {
     pub created: bool,
 }
 
-fn git(repo: &Path, args: &[&str]) -> Result<Output> {
+pub(crate) fn git(repo: &Path, args: &[&str]) -> Result<Output> {
     let mut cmd = Command::new("git");
     cmd.arg("-C").arg(repo).args(args);
     #[cfg(windows)]
@@ -30,7 +30,7 @@ fn git(repo: &Path, args: &[&str]) -> Result<Output> {
         .map_err(|e| CoreError::Git(GitError::Unavailable(e)))
 }
 
-fn stderr(out: &Output) -> String {
+pub(crate) fn stderr(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).trim().to_owned()
 }
 

@@ -81,6 +81,13 @@ pub fn run() {
             commands::visual::visual_locate,
             commands::visual::visual_inspect,
             commands::visual::visual_set_classes,
+            commands::scm::scm_status,
+            commands::scm::scm_stage,
+            commands::scm::scm_unstage,
+            commands::scm::scm_discard,
+            commands::scm::scm_show,
+            commands::scm::scm_commit,
+            commands::scm::scm_log,
         ])
         .build(tauri::generate_context!())
         .expect("erreur au démarrage de Design Code");

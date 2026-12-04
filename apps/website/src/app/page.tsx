@@ -16,6 +16,7 @@ const modules = [
   { code: "06", name: "Testing", beta: true, text: "Vitest, Jest, bun test, cargo test : résultats par fichier et ligne en cause cliquable." },
   { code: "07", name: "AutoDevOps", beta: false, text: "Pipelines CI/CD construits visuellement, synchronisés avec le YAML réel, validés avant écriture." },
   { code: "08", name: "Extensions", beta: true, text: "Un véritable Extension Host (serveur VSCodium) : extensions Open VSX et fichiers .vsix." },
+  { code: "09", name: "Source Control", beta: true, text: "Git intégré : fichiers modifiés, index, diff côte à côte, commit et historique, branche dans la barre d'état." },
 ];
 
 const flow = [
