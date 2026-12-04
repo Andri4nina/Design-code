@@ -250,7 +250,7 @@ export function Workbench({ workspace, extHost }: { workspace: Workspace; extHos
             </div>
             {/* Toujours monté : le serveur et ses journaux restent quand on revient à l'éditeur. */}
             <div className={center === "preview" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-              <PreviewPanel trusted={workspace.trusted} visible={center === "preview"} onError={onError} />
+              <PreviewPanel root={session.root} trusted={workspace.trusted} visible={center === "preview"} onOpen={openFile} onError={onError} />
             </div>
             <div className={center === "tests" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
               <TestsPanel

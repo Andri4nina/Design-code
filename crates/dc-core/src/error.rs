@@ -35,6 +35,9 @@ pub enum CoreError {
     Invalid(String),
     #[error("git : {0}")]
     Git(GitError),
+    /// Éditeur visuel : code stable et message.
+    #[error("{1}")]
+    Visual(&'static str, String),
 }
 
 impl CoreError {
@@ -51,6 +54,7 @@ impl CoreError {
             CoreError::Git(GitError::NotARepo) => "git.not_repo",
             CoreError::Git(GitError::Subfolder(_)) => "git.subfolder",
             CoreError::Git(GitError::Failed(_)) => "git.failed",
+            CoreError::Visual(code, _) => code,
         }
     }
 }

@@ -13,6 +13,7 @@ pub mod preview;
 pub mod runs;
 pub mod tasks;
 pub mod testing;
+pub mod visual;
 pub mod workspace;
 
 pub use error::{CoreError, IpcError, Result};
